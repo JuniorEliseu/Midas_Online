@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/services/db';
+import { addData, updateData, deleteData } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import type { AccountType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
@@ -27,15 +27,17 @@ type AccountFormValues = z.infer<typeof accountSchema>;
 
 export const AccountsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
-  const goals = useLiveQuery(() => db.goals.toArray()) || [];
+  const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const { data: goalsData } = useFirestoreCollection<any>('goals');
+  const accounts = accountsData || [];
+  const goals = goalsData || [];
 
   const [filterType, setFilterType] = useState<string>('todos');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Estados para Delegação para Caixinha
   const [isDelegateModalOpen, setIsDelegateModalOpen] = useState(false);
-  const [delegateAccountId, setDelegateAccountId] = useState<number | null>(null);
+  const [delegateAccountId, setDelegateAccountId] = useState<string | null>(null);
   const [delegateGoalId, setDelegateGoalId] = useState<string>('');
   const [delegateAmount, setDelegateAmount] = useState<string>('');
 
@@ -58,20 +60,19 @@ export const AccountsView: React.FC = () => {
     const balance = parseFloat(data.initialBalance.replace(',', '.'));
     const parsedBalance = isNaN(balance) ? 0 : balance;
 
-    const newAccountId = await db.accounts.add({
+    const docRef = await addData('accounts', {
       name: data.name,
       type: data.type as AccountType,
       currency: data.currency as Currency,
       initialBalance: parsedBalance,
       color: data.color,
-      icon: data.type === 'banco' ? 'landmark' : data.type === 'corretora' ? 'trending-up' : data.type === 'cripto' ? 'coins' : 'vault',
-      updatedAt: new Date().toISOString()
+      icon: data.type === 'banco' ? 'landmark' : data.type === 'corretora' ? 'trending-up' : data.type === 'cripto' ? 'coins' : 'vault'
     });
 
     if (parsedBalance > 0) {
-      await db.transactions.add({
+      await addData('transactions', {
         type: 'income',
-        accountId: Number(newAccountId),
+        accountId: docRef.id,
         amount: parsedBalance,
         category: 'Saldo Inicial',
         description: 'Abertura de Conta',
@@ -83,14 +84,14 @@ export const AccountsView: React.FC = () => {
     setIsModalOpen(false);
   };
 
-  const handleDelete = async (id?: number) => {
+  const handleDelete = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Tem certeza que deseja remover esta conta do seu portfólio no IndexedDB?')) {
-      await db.accounts.delete(id);
+    if (window.confirm('Tem certeza que deseja remover esta conta da nuvem? (Todas as transações atreladas devem ser deletadas manualmente)')) {
+      await deleteData('accounts', id);
     }
   };
 
-  const handleOpenDelegate = (accountId: number) => {
+  const handleOpenDelegate = (accountId: string) => {
     setDelegateAccountId(accountId);
     setDelegateGoalId('');
     setDelegateAmount('');
@@ -107,15 +108,14 @@ export const AccountsView: React.FC = () => {
       return;
     }
 
-    const account = await db.accounts.get(delegateAccountId);
+    const account = accounts.find(a => a.id === delegateAccountId);
     if (!account) return;
 
     // A validação do limite não pode exceder o saldo atual (initialBalance) - o que a conta JÁ DELEGOU nas outras caixinhas
     // Calculando quanto esta conta já delegou globalmente:
-    const allGoals = await db.goals.toArray();
-    const totalDelegated = allGoals.reduce((sum, g) => {
+    const totalDelegated = goals.reduce((sum, g) => {
       if (g.allocations) {
-        const alloc = g.allocations.find(a => a.accountId === delegateAccountId);
+        const alloc = g.allocations.find((a: any) => a.accountId === delegateAccountId);
         return sum + (alloc ? alloc.amount : 0);
       }
       // legacy fallback
@@ -131,8 +131,8 @@ export const AccountsView: React.FC = () => {
       return;
     }
 
-    const goalId = parseInt(delegateGoalId, 10);
-    const goal = await db.goals.get(goalId);
+    const goalId = delegateGoalId;
+    const goal = goals.find(g => g.id === goalId);
     if (!goal) return;
 
     // Atualizar alocações da caixinha
@@ -142,14 +142,14 @@ export const AccountsView: React.FC = () => {
       updatedAllocations = [{ accountId: goal.accountId, amount: goal.currentAmount }];
     }
 
-    const allocIndex = updatedAllocations.findIndex(a => a.accountId === delegateAccountId);
+    const allocIndex = updatedAllocations.findIndex((a: any) => a.accountId === delegateAccountId);
     if (allocIndex !== -1) {
       updatedAllocations[allocIndex].amount += amountNum;
     } else {
-      updatedAllocations.push({ accountId: delegateAccountId, amount: amountNum });
+      updatedAllocations.push({ accountId: delegateAccountId, amount: amountNum } as any);
     }
 
-    await db.goals.update(goalId, {
+    await updateData('goals', goalId, {
       allocations: updatedAllocations,
       currentAmount: goal.currentAmount + amountNum
     });
@@ -235,7 +235,7 @@ export const AccountsView: React.FC = () => {
             // Calcular Saldo Delegado e Livre (em Moeda Nativa da Conta)
             const totalDelegatedNative = goals.reduce((sum, goal) => {
               if (goal.allocations) {
-                const alloc = goal.allocations.find(a => a.accountId === account.id);
+                const alloc = goal.allocations.find((a: any) => a.accountId === account.id);
                 if (alloc) {
                   // A alocação foi guardada na moeda da caixinha (goal.currency).
                   // Precisamos converter de volta para a moeda da conta.
@@ -466,7 +466,7 @@ export const AccountsView: React.FC = () => {
               Cancelar
             </Button>
             <Button type="submit" variant="primary" isLoading={isSubmitting}>
-              Salvar no IndexedDB
+              Salvar Conta
             </Button>
           </div>
         </form>

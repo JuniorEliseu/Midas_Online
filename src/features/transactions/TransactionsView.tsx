@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/services/db';
+import { addData, updateData, deleteData } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import type { Transaction, TransactionType } from '@/types';
 import { formatCurrency, formatDate } from '@/utils/formatters';
@@ -40,8 +40,14 @@ type TxFormValues = z.infer<typeof transactionSchema>;
 
 export const TransactionsView: React.FC = () => {
   const { privacyMode, quotes } = useAppStore();
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
-  const transactions = useLiveQuery(() => db.transactions.orderBy('date').reverse().toArray()) || [];
+  
+  const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const { data: txData } = useFirestoreCollection<any>('transactions', 'date');
+  const { data: goalsData } = useFirestoreCollection<any>('goals');
+  
+  const accounts = accountsData || [];
+  const transactions = txData || [];
+  const allGoals = goalsData || [];
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -72,27 +78,26 @@ export const TransactionsView: React.FC = () => {
   const needsConversion = selectedType === 'transfer' && sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency;
 
   const onSubmit = async (data: TxFormValues) => {
-    const accId = parseInt(data.accountId, 10);
+    const accId = data.accountId;
     const amountNum = parseFloat(data.amount.replace(',', '.'));
-    if (isNaN(amountNum) || isNaN(accId)) return;
+    if (isNaN(amountNum) || !accId) return;
 
-    const destAccId = data.destinationAccountId ? parseInt(data.destinationAccountId, 10) : undefined;
+    const destAccId = data.destinationAccountId;
 
     // Checagem prévia de impacto nas caixinhas (Goals)
-    const orig = await db.accounts.get(accId);
+    const orig = accounts.find((a: any) => a.id === accId);
     if (!orig) return;
 
     let shortfall = 0;
-    const allGoals = await db.goals.toArray();
-    const accountGoals = allGoals.filter(g => 
-      (g.allocations && g.allocations.some(a => a.accountId === accId)) || 
+    const accountGoals = allGoals.filter((g: any) => 
+      (g.allocations && g.allocations.some((a: any) => a.accountId === accId)) || 
       (!g.allocations && g.accountId === accId)
     );
 
     if (data.type === 'expense' || data.type === 'transfer') {
-      const totalGoalsAmount = accountGoals.reduce((sum, g) => {
+      const totalGoalsAmount = accountGoals.reduce((sum: number, g: any) => {
         if (g.allocations) {
-           const alloc = g.allocations.find(a => a.accountId === accId);
+           const alloc = g.allocations.find((a: any) => a.accountId === accId);
            return sum + (alloc ? alloc.amount : 0);
         }
         return sum + g.currentAmount;
@@ -110,43 +115,38 @@ export const TransactionsView: React.FC = () => {
       }
     }
 
-    // Processamento atômico das tabelas envolvidas
-    await db.transaction('rw', [db.accounts, db.transactions, db.goals], async () => {
-      // 1. Criar transação no histórico
       const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
       
-      await db.transactions.add({
+      await addData('transactions', {
         type: data.type as TransactionType,
         accountId: accId,
-        destinationAccountId: destAccId,
+        destinationAccountId: destAccId || null,
         amount: amountNum,
-        destinationAmount: destAccId ? destAmountParsed : undefined,
+        destinationAmount: destAccId ? destAmountParsed : null,
         category: data.category,
         description: data.description,
         date: data.date
       });
 
-      // 2. Atualizar saldo da conta origem
       if (data.type === 'income') {
-        await db.accounts.update(accId, { initialBalance: orig.initialBalance + amountNum });
+        await updateData('accounts', accId, { initialBalance: orig.initialBalance + amountNum });
       } else if (data.type === 'expense' || data.type === 'transfer') {
-        await db.accounts.update(accId, { initialBalance: orig.initialBalance - amountNum });
+        await updateData('accounts', accId, { initialBalance: orig.initialBalance - amountNum });
         
-        // 3. Deduzir o déficit das caixinhas de forma sequencial (focado na alocação da conta)
         if (shortfall > 0) {
           let remainingShortfall = shortfall;
           for (const goal of accountGoals) {
             if (remainingShortfall <= 0) break;
             
             if (goal.allocations) {
-              const allocIndex = goal.allocations.findIndex(a => a.accountId === accId);
+              const allocIndex = goal.allocations.findIndex((a: any) => a.accountId === accId);
               if (allocIndex !== -1) {
                 const alloc = goal.allocations[allocIndex];
                 if (alloc.amount > 0) {
                   const deduction = Math.min(alloc.amount, remainingShortfall);
                   goal.allocations[allocIndex].amount -= deduction;
                   goal.currentAmount -= deduction;
-                  await db.goals.update(goal.id!, { 
+                  await updateData('goals', goal.id, { 
                     allocations: goal.allocations, 
                     currentAmount: goal.currentAmount 
                   });
@@ -154,39 +154,35 @@ export const TransactionsView: React.FC = () => {
                 }
               }
             } else if (goal.currentAmount > 0) {
-              // Legado
               const deduction = Math.min(goal.currentAmount, remainingShortfall);
-              await db.goals.update(goal.id!, { currentAmount: goal.currentAmount - deduction });
+              await updateData('goals', goal.id, { currentAmount: goal.currentAmount - deduction });
               remainingShortfall -= deduction;
             }
           }
         }
       }
 
-      // 4. Atualizar saldo da conta de destino (se houver)
       if (data.type === 'transfer' && destAccId) {
-        const dest = await db.accounts.get(destAccId);
+        const dest = accounts.find((a: any) => a.id === destAccId);
         if (dest) {
           const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
-          await db.accounts.update(destAccId, { initialBalance: dest.initialBalance + destAmountParsed });
+          await updateData('accounts', destAccId, { initialBalance: dest.initialBalance + destAmountParsed });
         }
       }
-    });
 
     reset();
     setIsModalOpen(false);
   };
 
-  const handleDelete = async (id?: number) => {
+  const handleDelete = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Tem certeza que deseja apagar esta transação do histórico no IndexedDB?')) {
-      const tx = await db.transactions.get(id);
+    if (window.confirm('Tem certeza que deseja apagar esta transação do histórico na nuvem?')) {
+      const tx = transactions.find((t: any) => t.id === id);
       if (tx) {
-        await db.transaction('rw', [db.accounts, db.transactions], async () => {
-          await db.transactions.delete(id);
+        try {
+          await deleteData('transactions', id as string);
           
-          // Estorno do saldo na conta de origem
-          const acc = await db.accounts.get(tx.accountId);
+          const acc = accounts.find((a: any) => a.id === tx.accountId);
           if (acc) {
             let newBalance = acc.initialBalance;
             if (tx.type === 'income') {
@@ -194,20 +190,21 @@ export const TransactionsView: React.FC = () => {
             } else if (tx.type === 'expense' || tx.type === 'transfer') {
               newBalance = acc.initialBalance + tx.amount;
             }
-            await db.accounts.update(tx.accountId, { initialBalance: newBalance });
+            await updateData('accounts', tx.accountId, { initialBalance: newBalance });
           }
 
-          // Estorno do saldo na conta de destino (se for transferência)
           if (tx.type === 'transfer' && tx.destinationAccountId) {
-            const destAcc = await db.accounts.get(tx.destinationAccountId);
+            const destAcc = accounts.find((a: any) => a.id === tx.destinationAccountId);
             if (destAcc) {
               const amountToRevert = tx.destinationAmount || tx.amount;
-              await db.accounts.update(tx.destinationAccountId, { 
+              await updateData('accounts', tx.destinationAccountId, { 
                 initialBalance: destAcc.initialBalance - amountToRevert 
               });
             }
           }
-        });
+        } catch (err) {
+          console.error("Erro ao deletar transação", err);
+        }
       }
     }
   };

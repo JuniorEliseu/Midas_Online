@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { BaseCurrency } from '@/types';
 import { fetchLiveRates } from '@/services/api';
 
-export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses';
+export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family';
 export type ThemeMode = 'dark' | 'light';
 
 interface AppState {
@@ -16,6 +16,7 @@ interface AppState {
   isOffline: boolean;
   quotesSource: string;
   isRefreshingRates: boolean;
+  activeHouseholdId: string | null;
 
   // Actions
   toggleTheme: () => void;
@@ -24,6 +25,7 @@ interface AppState {
   setActiveTab: (tab: ActiveTab) => void;
   refreshRates: () => Promise<void>;
   initTheme: () => void;
+  setActiveHouseholdId: (id: string | null) => void;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -37,6 +39,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   isOffline: !navigator.onLine,
   quotesSource: 'Carregando...',
   isRefreshingRates: false,
+  activeHouseholdId: null,
 
   toggleTheme: () => {
     const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
@@ -90,5 +93,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     } finally {
       set({ isRefreshingRates: false });
     }
+  },
+
+  setActiveHouseholdId: (activeHouseholdId: string | null) => {
+    set({ activeHouseholdId });
   }
 }));

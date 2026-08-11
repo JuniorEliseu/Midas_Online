@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/services/db';
+import { addData, updateData, deleteData } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import type { Currency, Goal } from '@/types';
 import { convertCurrency } from '@/services/api';
@@ -30,8 +30,10 @@ type GoalFormValues = z.infer<typeof goalSchema>;
 
 export const GoalsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
-  const goals = useLiveQuery(() => db.goals.toArray()) || [];
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
+  const { data: goalsData } = useFirestoreCollection<any>('goals');
+  const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const goals = goalsData || [];
+  const accounts = accountsData || [];
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedGoalForAction, setSelectedGoalForAction] = useState<Goal | null>(null);
@@ -59,14 +61,14 @@ export const GoalsView: React.FC = () => {
   const onSubmitNew = async (data: GoalFormValues) => {
     const target = parseFloat(data.targetAmount.replace(',', '.'));
     const current = parseFloat(data.currentAmount.replace(',', '.'));
-    const accId = data.accountId ? parseInt(data.accountId, 10) : undefined;
+    const accId = data.accountId;
 
-    await db.goals.add({
+    await addData('goals', {
       title: data.title,
       targetAmount: isNaN(target) ? 1000 : target,
       currentAmount: isNaN(current) ? 0 : current,
       currency: data.currency as Currency,
-      accountId: accId,
+      accountId: accId || null,
       deadline: data.deadline,
       color: data.color,
       icon: data.category.includes('Lazer') ? 'plane' : data.currency === 'BTC' ? 'coins' : 'shield',
@@ -83,7 +85,7 @@ export const GoalsView: React.FC = () => {
       alert('Digite um valor numérico válido!');
       return;
     }
-    const accId = parseInt(actionAccountId, 10);
+    const accId = actionAccountId;
     const account = accounts.find(a => a.id === accId);
     if (!account) return;
 
@@ -93,7 +95,7 @@ export const GoalsView: React.FC = () => {
       updatedAllocations = [{ accountId: selectedGoalForAction.accountId, amount: selectedGoalForAction.currentAmount }];
     }
 
-    const allocIndex = updatedAllocations.findIndex(a => a.accountId === accId);
+    const allocIndex = updatedAllocations.findIndex((a: any) => a.accountId === accId);
     const currentAllocAmount = allocIndex !== -1 ? updatedAllocations[allocIndex].amount : 0;
 
     if (actionType === 'resgate') {
@@ -102,7 +104,7 @@ export const GoalsView: React.FC = () => {
         return;
       }
       updatedAllocations[allocIndex].amount -= val;
-      await db.goals.update(selectedGoalForAction.id, {
+      await updateData('goals', selectedGoalForAction.id, {
         allocations: updatedAllocations,
         currentAmount: selectedGoalForAction.currentAmount - val
       });
@@ -110,7 +112,7 @@ export const GoalsView: React.FC = () => {
       // Aporte
       const totalDelegated = goals.reduce((sum, g) => {
         if (g.allocations) {
-          const alloc = g.allocations.find(a => a.accountId === accId);
+          const alloc = g.allocations.find((a: any) => a.accountId === accId);
           if (alloc) {
             return sum + convertCurrency(alloc.amount, g.currency, account.currency, quotes);
           }
@@ -130,7 +132,7 @@ export const GoalsView: React.FC = () => {
       } else {
         updatedAllocations.push({ accountId: accId, amount: val });
       }
-      await db.goals.update(selectedGoalForAction.id, {
+      await updateData('goals', selectedGoalForAction.id, {
         allocations: updatedAllocations,
         currentAmount: selectedGoalForAction.currentAmount + val
       });
@@ -142,16 +144,16 @@ export const GoalsView: React.FC = () => {
     setActionAccountId('');
   };
 
-  const handleDelete = async (id?: number) => {
+  const handleDelete = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Tem certeza que deseja apagar este objetivo (caixinha) do seu planejamento no IndexedDB?')) {
-      await db.goals.delete(id);
+    if (window.confirm('Tem certeza que deseja apagar este objetivo (caixinha) do seu planejamento na nuvem?')) {
+      await deleteData('goals', id);
     }
   };
 
   const handleUpdateDeadline = async () => {
     if (!editingDeadlineGoal || !editingDeadlineGoal.id || !newDeadline) return;
-    await db.goals.update(editingDeadlineGoal.id, {
+    await updateData('goals', editingDeadlineGoal.id, {
       deadline: newDeadline
     });
     setEditingDeadlineGoal(null);
@@ -326,8 +328,8 @@ export const GoalsView: React.FC = () => {
                     {/* Origem dos Fundos (Alocações) */}
                     <div className="pt-3 border-t border-gray-200/50 dark:border-gray-800/60 mt-2">
                       <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-2">Origem dos Fundos</p>
-                      {goal.allocations && goal.allocations.length > 0 ? goal.allocations.filter(a => a.amount > 0).map(alloc => {
-                        const allocAcc = accounts.find(a => a.id === alloc.accountId);
+                      {goal.allocations && goal.allocations.length > 0 ? goal.allocations.filter((a: any) => a.amount > 0).map((alloc: any) => {
+                        const allocAcc = accounts.find((a: any) => a.id === alloc.accountId);
                         return (
                           <div key={alloc.accountId} className="flex justify-between items-center text-xs text-gray-600 dark:text-gray-400 py-0.5">
                             <span className="truncate">{allocAcc?.name || 'Conta Removida'}</span>
@@ -544,7 +546,7 @@ export const GoalsView: React.FC = () => {
               Cancelar
             </Button>
             <Button type="submit" variant="gold" isLoading={isSubmitting}>
-              Cadastrar Caixinha no IndexedDB
+              Cadastrar Caixinha
             </Button>
           </div>
         </form>

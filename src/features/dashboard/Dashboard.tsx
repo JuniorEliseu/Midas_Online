@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
+import type { Account, Transaction, Goal, Investment, DeFiPool } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { convertCurrency } from '@/services/api';
 import { formatCurrency, formatPercentage, formatDate } from '@/utils/formatters';
@@ -13,12 +13,18 @@ import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDown
 export const Dashboard: React.FC = () => {
   const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab } = useAppStore();
 
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
-  const investments = useLiveQuery(() => db.investments.toArray()) || [];
-  const defiPools = useLiveQuery(() => db.defiPools.toArray()) || [];
-  const recentTransactions = useLiveQuery(() => db.transactions.orderBy('date').reverse().limit(5).toArray()) || [];
-  const allTransactions = useLiveQuery(() => db.transactions.toArray()) || [];
-  const goals = useLiveQuery(() => db.goals.toArray()) || [];
+  const { data: accountsData } = useFirestoreCollection<Account>('accounts');
+  const { data: investmentsData } = useFirestoreCollection<Investment>('investments');
+  const { data: defiPoolsData } = useFirestoreCollection<DeFiPool>('defiPools');
+  const { data: transactionsData } = useFirestoreCollection<Transaction>('transactions', 'date');
+  const { data: goalsData } = useFirestoreCollection<Goal>('goals');
+
+  const accounts = accountsData || [];
+  const investments = investmentsData || [];
+  const defiPools = defiPoolsData || [];
+  const allTransactions = transactionsData || [];
+  const recentTransactions = allTransactions.slice(0, 5);
+  const goals = goalsData || [];
 
   // 1. Cálculos Patrimoniais Consolidados
   const { totalNetWorth, accountsTotal, investmentsTotal, defiTotal, goalsTotal, goalsTotCrypto, goalsTotNonCrypto, changeEst24h } = useMemo(() => {

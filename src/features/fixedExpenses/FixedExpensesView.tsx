@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db, processFixedExpenses } from '@/services/db';
+import { addData, updateData, deleteData, processFixedExpenses } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import { formatCurrency } from '@/utils/formatters';
 import { Card } from '@/components/ui/Card';
@@ -28,11 +28,13 @@ type FixedExpenseFormValues = z.infer<typeof fixedExpenseSchema>;
 
 export const FixedExpensesView: React.FC = () => {
   const { privacyMode } = useAppStore();
-  const fixedExpenses = useLiveQuery(() => db.fixedExpenses.toArray()) || [];
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
+  const { data: fixedExpensesData } = useFirestoreCollection<any>('fixedExpenses');
+  const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const fixedExpenses = fixedExpensesData || [];
+  const accounts = accountsData || [];
 
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const { register, handleSubmit, reset, watch, setValue, formState: { errors, isSubmitting } } = useForm<FixedExpenseFormValues>({
     resolver: zodResolver(fixedExpenseSchema),
@@ -79,19 +81,17 @@ export const FixedExpensesView: React.FC = () => {
     const payload = {
       name: data.name,
       amount: parsedAmount,
-      accountId: parseInt(data.accountId, 10),
+      accountId: data.accountId,
       category: data.category,
       isRecurring: data.isRecurring,
       startDate: data.startDate,
-      endDate: data.isRecurring ? undefined : data.endDate
+      endDate: data.isRecurring ? null : data.endDate
     };
 
     if (editingId) {
-      await db.fixedExpenses.update(editingId, { ...payload, lastProcessedMonth: undefined });
+      await updateData('fixedExpenses', editingId, { ...payload, lastProcessedMonth: null });
     } else {
-      await db.fixedExpenses.add({
-        ...payload,
-      });
+      await addData('fixedExpenses', payload);
     }
 
     // Processa imediatamente para refletir na aba Transações e no Dashboard
@@ -100,10 +100,10 @@ export const FixedExpensesView: React.FC = () => {
     setIsModalOpen(false);
   };
 
-  const handleDelete = async (id?: number) => {
+  const handleDelete = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Tem certeza que deseja apagar esta despesa fixa?')) {
-      await db.fixedExpenses.delete(id);
+    if (window.confirm('Tem certeza que deseja apagar esta despesa fixa na nuvem?')) {
+      await deleteData('fixedExpenses', id);
     }
   };
 

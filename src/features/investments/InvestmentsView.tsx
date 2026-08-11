@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '@/services/db';
+import { addData, updateData, deleteData } from '@/services/db';
+import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import type { InvestmentType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
@@ -41,9 +41,12 @@ type PoolFormValues = z.infer<typeof defiPoolSchema>;
 
 export const InvestmentsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
-  const investments = useLiveQuery(() => db.investments.toArray()) || [];
-  const defiPools = useLiveQuery(() => db.defiPools.toArray()) || [];
-  const accounts = useLiveQuery(() => db.accounts.toArray()) || [];
+  const { data: investmentsData } = useFirestoreCollection<any>('investments');
+  const { data: defiPoolsData } = useFirestoreCollection<any>('defiPools');
+  const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const investments = investmentsData || [];
+  const defiPools = defiPoolsData || [];
+  const accounts = accountsData || [];
 
   const [subTab, setSubTab] = useState<'tradicional' | 'defi' | 'simulator'>('defi');
   const [isModalInvOpen, setIsModalInvOpen] = useState(false);
@@ -52,7 +55,7 @@ export const InvestmentsView: React.FC = () => {
   // Modal de Aporte Rápido
   const [fastActionModalOpen, setFastActionModalOpen] = useState(false);
   const [fastActionTarget, setFastActionTarget] = useState<'tradicional' | 'defi'>('tradicional');
-  const [selectedItemId, setSelectedItemId] = useState<number | null>(null);
+  const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [fastActionAmount, setFastActionAmount] = useState('');
   const [fastActionPrice, setFastActionPrice] = useState('');
 
@@ -64,11 +67,11 @@ export const InvestmentsView: React.FC = () => {
   // Modal de Colheita (Harvest)
   const [harvestModalOpen, setHarvestModalOpen] = useState(false);
   const [harvestAmount, setHarvestAmount] = useState('');
-  const [harvestAccountId, setHarvestAccountId] = useState<number | ''>('');
+  const [harvestAccountId, setHarvestAccountId] = useState<string>('');
   // Modal de Proventos/Dividendos (Ativos Tradicionais)
   const [dividendModalOpen, setDividendModalOpen] = useState(false);
   const [dividendAmount, setDividendAmount] = useState('');
-  const [dividendAccountId, setDividendAccountId] = useState<number | ''>('');
+  const [dividendAccountId, setDividendAccountId] = useState<string>('');
 
   // Estados do Simulador Interativo de Impermanent Loss (AMM x*y=k)
   const [simQtyA, setSimQtyA] = useState<number>(1.0); // 1 ETH
@@ -110,7 +113,7 @@ export const InvestmentsView: React.FC = () => {
     const curr = parseFloat(data.currentPrice.replace(',', '.'));
     const yld = data.yieldPercentage ? parseFloat(data.yieldPercentage.replace(',', '.')) : 0;
 
-    await db.investments.add({
+    await addData('investments', {
       name: data.name,
       ticker: data.ticker.toUpperCase(),
       type: data.type as InvestmentType,
@@ -125,9 +128,9 @@ export const InvestmentsView: React.FC = () => {
     const totalValue = (isNaN(qty) ? 1 : qty) * (isNaN(purch) ? 0 : purch);
     const totalValueBRL = convertCurrency(totalValue, data.currency as Currency, 'BRL', quotes);
     if (totalValueBRL > 0) {
-      await db.transactions.add({
+      await addData('transactions', {
         type: 'income',
-        accountId: 0,
+        accountId: null,
         amount: totalValueBRL,
         category: 'Investimentos',
         description: `Aporte em ${data.name}`,
@@ -143,7 +146,7 @@ export const InvestmentsView: React.FC = () => {
     const tvl = parseFloat(data.stakedTotalValueUSD.replace(',', '.'));
     const apr = parseFloat(data.apr.replace(',', '.'));
     
-    await db.defiPools.add({
+    await addData('defiPools', {
       protocol: data.protocol,
       pair: data.pair,
       tokenA: 'TKN-A',
@@ -161,9 +164,9 @@ export const InvestmentsView: React.FC = () => {
 
     const tvlBRL = convertCurrency(isNaN(tvl) ? 0 : tvl, 'USD', 'BRL', quotes);
     if (tvlBRL > 0) {
-      await db.transactions.add({
+      await addData('transactions', {
         type: 'income',
-        accountId: 0,
+        accountId: null,
         amount: tvlBRL,
         category: 'Investimentos',
         description: `Posição DeFi em ${data.protocol}`,
@@ -185,27 +188,27 @@ export const InvestmentsView: React.FC = () => {
     const amount = parseFloat(harvestAmount.replace(',', '.'));
     if (isNaN(amount) || amount <= 0) return;
 
-    const pool = await db.defiPools.get(selectedItemId);
-    const acc = await db.accounts.get(Number(harvestAccountId));
+    const pool = defiPools.find((p: any) => p.id === selectedItemId);
+    const acc = accounts.find((a: any) => a.id === harvestAccountId);
     if (!pool || !acc) return;
 
     // Convertendo o valor colhido de USD para a moeda da conta de destino
     const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
 
     // Atualiza a pool
-    await db.defiPools.update(selectedItemId, { 
+    await updateData('defiPools', selectedItemId, { 
       pendingRewardsUSD: 0, // Zera as recompensas pendentes
       harvestCount: (pool.harvestCount || 0) + 1,
       totalHarvestedUSD: (pool.totalHarvestedUSD || 0) + amount
     });
 
     // Atualiza a conta de destino
-    await db.accounts.update(acc.id!, { initialBalance: acc.initialBalance + amountInAccCurrency });
+    await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
 
     // Registra a transação de fluxo de caixa
-    await db.transactions.add({
+    await addData('transactions', {
       type: 'income',
-      accountId: acc.id!,
+      accountId: acc.id,
       amount: amountInAccCurrency,
       category: 'Rendimentos DeFi',
       description: `Harvest de ${pool.protocol}`,
@@ -225,20 +228,20 @@ export const InvestmentsView: React.FC = () => {
     const amount = parseFloat(dividendAmount.replace(',', '.'));
     if (isNaN(amount) || amount <= 0) return;
 
-    const inv = await db.investments.get(selectedItemId);
-    const acc = await db.accounts.get(Number(dividendAccountId));
+    const inv = investments.find((i: any) => i.id === selectedItemId);
+    const acc = accounts.find((a: any) => a.id === dividendAccountId);
     if (!inv || !acc) return;
 
     // Convertendo o valor colhido da moeda do ativo para a moeda da conta de destino
     const amountInAccCurrency = convertCurrency(amount, inv.currency, acc.currency, quotes);
 
     // Atualiza a conta de destino
-    await db.accounts.update(acc.id!, { initialBalance: acc.initialBalance + amountInAccCurrency });
+    await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
 
     // Registra a transação de fluxo de caixa
-    await db.transactions.add({
+    await addData('transactions', {
       type: 'income',
-      accountId: acc.id!,
+      accountId: acc.id,
       amount: amountInAccCurrency,
       category: 'Saque de Investimento',
       description: `Proventos/Dividendos de ${inv.ticker}`,
@@ -248,17 +251,17 @@ export const InvestmentsView: React.FC = () => {
     setDividendModalOpen(false);
   };
 
-  const handleDeleteInv = async (id?: number) => {
+  const handleDeleteInv = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Deseja excluir este ativo da sua carteira no IndexedDB?')) {
-      await db.investments.delete(id);
+    if (window.confirm('Deseja excluir este ativo da sua carteira na nuvem?')) {
+      await deleteData('investments', id);
     }
   };
 
-  const handleDeletePool = async (id?: number) => {
+  const handleDeletePool = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Deseja encerrar esta posição DeFi e removê-la do IndexedDB?')) {
-      await db.defiPools.delete(id);
+    if (window.confirm('Deseja encerrar esta posição DeFi e removê-la da nuvem?')) {
+      await deleteData('defiPools', id);
     }
   };
 
@@ -271,14 +274,14 @@ export const InvestmentsView: React.FC = () => {
       const addedPrice = parseFloat(fastActionPrice.replace(',', '.'));
       if (isNaN(addedQty) || addedQty <= 0) return;
 
-      const inv = await db.investments.get(selectedItemId);
+      const inv = investments.find((i: any) => i.id === selectedItemId);
       if (!inv) return;
 
       const purchasePrice = isNaN(addedPrice) ? inv.currentPrice : addedPrice;
       const newQty = inv.quantity + addedQty;
       const newAvgPrice = ((inv.quantity * inv.purchasePrice) + (addedQty * purchasePrice)) / newQty;
 
-      await db.investments.update(selectedItemId, { 
+      await updateData('investments', selectedItemId, { 
         quantity: newQty,
         purchasePrice: newAvgPrice
       });
@@ -286,10 +289,10 @@ export const InvestmentsView: React.FC = () => {
       const addedUsd = parseFloat(fastActionAmount.replace(',', '.'));
       if (isNaN(addedUsd) || addedUsd <= 0) return;
 
-      const pool = await db.defiPools.get(selectedItemId);
+      const pool = defiPools.find((p: any) => p.id === selectedItemId);
       if (!pool) return;
 
-      await db.defiPools.update(selectedItemId, {
+      await updateData('defiPools', selectedItemId, {
         stakedTotalValueUSD: pool.stakedTotalValueUSD + addedUsd
       });
     }
@@ -304,7 +307,7 @@ export const InvestmentsView: React.FC = () => {
     const newPrice = parseFloat(newPriceAmount.replace(',', '.'));
     if (isNaN(newPrice) || newPrice < 0) return;
 
-    await db.investments.update(selectedItemId, {
+    await updateData('investments', selectedItemId, {
       currentPrice: newPrice
     });
 
@@ -313,7 +316,7 @@ export const InvestmentsView: React.FC = () => {
 
   const handleFetchOnlinePrice = async () => {
     if (!selectedItemId) return;
-    const inv = await db.investments.get(selectedItemId);
+    const inv = investments.find((i: any) => i.id === selectedItemId);
     if (!inv || !inv.ticker) return;
 
     setIsFetchingPrice(true);
@@ -868,7 +871,7 @@ export const InvestmentsView: React.FC = () => {
           
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setIsModalInvOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary" isLoading={subInv}>Salvar no IndexedDB</Button>
+            <Button type="submit" variant="primary" isLoading={subInv}>Salvar</Button>
           </div>
         </form>
       </Modal>
@@ -914,7 +917,7 @@ export const InvestmentsView: React.FC = () => {
             <Select
               label="Conta de Destino"
               value={harvestAccountId}
-              onChange={(e) => setHarvestAccountId(e.target.value ? Number(e.target.value) : '')}
+              onChange={(e) => setHarvestAccountId(e.target.value)}
               options={[
                 { value: '', label: 'Selecione uma conta...' },
                 ...accounts.map(a => ({ value: a.id!.toString(), label: `${a.name} (${a.currency})` }))
@@ -1057,7 +1060,7 @@ export const InvestmentsView: React.FC = () => {
           <Select
             label="Conta de Destino"
             value={dividendAccountId}
-            onChange={(e) => setDividendAccountId(e.target.value ? Number(e.target.value) : '')}
+            onChange={(e) => setDividendAccountId(e.target.value)}
             required
             options={[
               { value: '', label: '-- Selecione onde depositar --' },

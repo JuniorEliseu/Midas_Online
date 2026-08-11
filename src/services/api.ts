@@ -1,4 +1,4 @@
-import { db } from './db';
+
 import type { RatesCache } from '@/types';
 
 // Taxas padrão realistas em BRL para o caso extremo de o navegador estar sem cache e offline na 1ª abertura
@@ -95,7 +95,7 @@ export async function fetchLiveRates(): Promise<LiveQuotesResult> {
       isOfflineFallback: false
     };
 
-    await db.ratesCache.put(cacheRecord);
+    localStorage.setItem('ratesCache_latest', JSON.stringify(cacheRecord));
 
     return {
       rates,
@@ -111,7 +111,11 @@ export async function fetchLiveRates(): Promise<LiveQuotesResult> {
 }
 
 async function getFallbackFromCache(reason: string): Promise<LiveQuotesResult> {
-  const cached = await db.ratesCache.get('latest');
+  const cachedData = localStorage.getItem('ratesCache_latest');
+  let cached: RatesCache | null = null;
+  if (cachedData) {
+    try { cached = JSON.parse(cachedData); } catch (e) {}
+  }
   if (cached && cached.rates) {
     return {
       rates: cached.rates,

@@ -5,7 +5,7 @@ export type TransactionType = 'income' | 'expense' | 'transfer';
 export type InvestmentType = 'acao' | 'renda_fixa' | 'fundo' | 'cripto_ativo';
 
 export interface Account {
-  id?: number;
+  id?: string;
   name: string;
   type: AccountType;
   currency: Currency;
@@ -16,31 +16,31 @@ export interface Account {
 }
 
 export interface Transaction {
-  id?: number;
+  id?: string;
   type: TransactionType;
-  accountId: number;
-  destinationAccountId?: number;
+  accountId: string;
+  destinationAccountId?: string;
   amount: number;
   destinationAmount?: number;
   category: string;
   description: string;
   date: string;
-  goalId?: number;
-  fixedExpenseId?: number;
+  goalId?: string;
+  fixedExpenseId?: string;
 }
 
 export interface GoalAllocation {
-  accountId: number;
+  accountId: string;
   amount: number;
 }
 
 export interface Goal {
-  id?: number;
+  id?: string;
   title: string;
   targetAmount: number;
   currentAmount: number;
   currency: Currency;
-  accountId?: number; // Legacy, mantido opcional
+  accountId?: string; // Legacy, mantido opcional
   allocations?: GoalAllocation[]; // Novo sistema multi-contas
   deadline: string;
   color: string;
@@ -49,7 +49,7 @@ export interface Goal {
 }
 
 export interface Investment {
-  id?: number;
+  id?: string;
   name: string;
   ticker: string;
   type: InvestmentType;
@@ -58,12 +58,12 @@ export interface Investment {
   currentPrice: number;
   currency: Currency;
   yieldPercentage?: number;
-  accountId?: number;
+  accountId?: string;
   purchaseDate?: string;
 }
 
 export interface DeFiPool {
-  id?: number;
+  id?: string;
   protocol: string;
   pair: string;
   tokenA: string;
@@ -92,10 +92,10 @@ export interface RatesCache {
 }
 
 export interface FixedExpense {
-  id?: number;
+  id?: string;
   name: string;
   amount: number;
-  accountId: number;
+  accountId: string;
   category: string;
   isRecurring: boolean;
   startDate: string; // YYYY-MM-DD

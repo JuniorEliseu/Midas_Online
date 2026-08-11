@@ -1,6 +1,7 @@
-import { db } from '@/services/db';
+
 import { useAppStore, type ActiveTab } from '@/store/useAppStore';
-import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar } from 'lucide-react';
+import { auth } from '@/services/firebase';
+import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab } = useAppStore();
@@ -12,7 +13,8 @@ export const Sidebar: React.FC = () => {
     { id: 'goals', label: 'Caixinhas (Objetivos)', icon: <Vault className="w-5 h-5" /> },
     { id: 'investments', label: 'Investimentos & DeFi', icon: <TrendingUp className="w-5 h-5" />, badge: 'DeFi Pro' },
     { id: 'fixed_expenses', label: 'Gastos Fixos', icon: <Calendar className="w-5 h-5" /> },
-    { id: 'settings', label: 'Segurança & Backup', icon: <ShieldCheck className="w-5 h-5" /> },
+    { id: 'settings', label: 'Segurança & Nuvem', icon: <ShieldCheck className="w-5 h-5" /> },
+    { id: 'family', label: 'Família & Compartilhamento', icon: <Users className="w-5 h-5" /> }
   ];
 
   return (
@@ -49,39 +51,23 @@ export const Sidebar: React.FC = () => {
         })}
       </div>
 
-      {/* Caixa de Informação do Projeto Simulado e Botão Reset */}
+      {/* Caixa de Informação do Projeto */}
       <div className="mt-8 space-y-3">
         <button
-          onClick={async () => {
-            if (window.confirm("ALERTA CRÍTICO: Você está prestes a apagar TODOS os registros financeiros. Esta ação não pode ser desfeita. Tem certeza?")) {
-              if (window.confirm("SEGUNDO ALERTA: Confirme novamente se deseja realmente apagar tudo e resetar o aplicativo.")) {
-                await db.accounts.clear();
-                await db.transactions.clear();
-                await db.goals.clear();
-                await db.investments.clear();
-                await db.defiPools.clear();
-                
-                // Nós mantemos a flag 'midas_has_initialized_once' no localStorage 
-                // para garantir que o autoInitIfEmpty não recarregue os dados demo da Seed!
-                localStorage.setItem('midas_has_initialized_once', 'true');
-                
-                window.location.reload();
-              }
-            }
-          }}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-500 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 transition-colors"
+          onClick={() => auth.signOut()}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
         >
-          <Trash2 className="w-4 h-4" />
-          Zerar Dados (Reset Factory)
+          <LogOut className="w-4 h-4" />
+          Sair da Conta (Logout)
         </button>
 
         <div className="p-3.5 rounded-xl bg-gradient-to-br from-amber-500/10 via-yellow-500/5 to-transparent border border-amber-500/20">
           <div className="flex items-center gap-2 text-amber-500 font-semibold text-xs mb-1.5">
             <Sparkles className="w-4 h-4 text-amber-400 animate-spin" style={{ animationDuration: '6s' }} />
-            <span>Simulado Acadêmico</span>
+            <span>App Sincronizado</span>
           </div>
           <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-            Execução 100% <strong>Client-Side & Offline-First</strong> com IndexedDB, cotações ao vivo e criptografia AES-256.
+            Seus dados agora são armazenados de forma segura na nuvem usando Firebase Firestore!
           </p>
         </div>
       </div>

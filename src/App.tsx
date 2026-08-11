@@ -1,6 +1,6 @@
 import React, { useEffect, Suspense } from 'react';
 import { useAppStore } from '@/store/useAppStore';
-import { autoInitIfEmpty, processFixedExpenses } from '@/services/db';
+import { syncUserProfile, processFixedExpenses } from '@/services/db';
 import { Header } from '@/components/common/Header';
 import { Sidebar } from '@/components/common/Sidebar';
 import { Dashboard } from '@/features/dashboard/Dashboard';
@@ -10,29 +10,36 @@ import { GoalsView } from '@/features/goals/GoalsView';
 import { InvestmentsView } from '@/features/investments/InvestmentsView';
 import { FixedExpensesView } from '@/features/fixedExpenses/FixedExpensesView';
 import { SettingsView } from '@/features/settings/SettingsView';
+import { FamilyView } from '@/features/settings/FamilyView';
 import { Loader2 } from 'lucide-react';
+import { useAuthState } from 'react-firebase-hooks/auth';
+import { auth } from '@/services/firebase';
+import { AuthView } from '@/components/auth/AuthView';
 
 export function App() {
   const { activeTab, initTheme, refreshRates } = useAppStore();
-
+  const [user, loading, error] = useAuthState(auth);
   useEffect(() => {
     // 1. Inicializa o tema escuro/claro salvo no localStorage
     initTheme();
 
-    // 2. Inicializa dados e processa despesas fixas
+    // 2. Requisita as cotações das APIs gratuitas (com fallback gracioso em cache se offline)
+    refreshRates();
+  }, [initTheme, refreshRates]);
+
+  useEffect(() => {
     const initApp = async () => {
-      try {
-        await autoInitIfEmpty();
-        await processFixedExpenses();
-      } catch (err) {
-        console.error('Falha ao inicializar banco de dados:', err);
+      if (user) {
+        try {
+          await syncUserProfile();
+          await processFixedExpenses();
+        } catch (err) {
+          console.error('Falha ao inicializar perfil/dados:', err);
+        }
       }
     };
     initApp();
-
-    // 3. Requisita as cotações das APIs gratuitas (com fallback gracioso em cache se offline)
-    refreshRates();
-  }, [initTheme, refreshRates]);
+  }, [user]);
 
   const renderActiveView = () => {
     switch (activeTab) {
@@ -50,10 +57,27 @@ export function App() {
         return <FixedExpensesView />;
       case 'settings':
         return <SettingsView />;
+      case 'family':
+        return <FamilyView />;
       default:
         return <Dashboard />;
     }
   };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-dark-bg transition-colors duration-200">
+        <Loader2 className="w-10 h-10 text-brand-primary animate-spin" />
+        <p className="mt-4 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
+          Conectando à Nuvem...
+        </p>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return <AuthView />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-dark-bg text-gray-900 dark:text-gray-100 transition-colors duration-200">
