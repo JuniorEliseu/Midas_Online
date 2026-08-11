@@ -226,3 +226,74 @@ In the terminal, run:
 npm run build
 ```
 The generated `/dist/` folder can be uploaded directly to your hosting provider. The client-side will make all the necessary authenticated requests to the Firebase server.
+
+---
+
+## 8. Firebase Setup Guide (Step by Step)
+
+To run this project locally or put it online, you need to create a project in Firebase to act as your backend (Database and Authentication). Follow these steps carefully:
+
+### Step 1: Create a Firebase Project
+1. Go to the [Firebase Console](https://console.firebase.google.com/) and log in with your Google account.
+2. Click on **"Add project"** (or Create a project).
+3. Name your project (e.g., "Midas Wealth" or "Projeto Midas").
+4. You can disable Google Analytics for this project as it's not strictly necessary.
+5. Click **"Create project"** and wait for it to finish. Click **"Continue"**.
+
+### Step 2: Register your Web App
+1. On the project overview page, click the **Web icon (`</>`)** to add Firebase to your web app.
+2. Give your app a nickname (e.g., "Midas Web App"). You don't need to check "Also set up Firebase Hosting" for now.
+3. Click **"Register app"**.
+4. You will see a `firebaseConfig` object with your API keys. **Leave this tab open** or copy the values, you will need them for your `.env` file later. Click "Continue to console".
+
+### Step 3: Enable Authentication (Google Login)
+1. On the left menu, go to **Build > Authentication**.
+2. Click **"Get started"**.
+3. In the "Sign-in method" tab, click on **"Google"** under the "Additional providers" section.
+4. Toggle **"Enable"** in the top right.
+5. Provide a support email (usually your own Google account email).
+6. Click **"Save"**.
+
+### Step 4: Setup Firestore Database
+1. On the left menu, go to **Build > Firestore Database**.
+2. Click **"Create database"**.
+3. Choose a location close to you (e.g., `us-central1` or `southamerica-east1`) and click **"Next"**.
+4. Choose **"Start in test mode"** (we can update security rules later) and click **"Enable"**.
+5. Once the database is created, go to the **"Rules"** tab.
+6. Replace the existing rules with the following basic rules to ensure users can only access their own household data (Optional but recommended for security):
+```javascript
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      // Basic rule: Allow read/write if the user is authenticated. 
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+```
+7. Click **"Publish"**.
+
+### Step 5: Fill the `.env` File
+Now that your Firebase project is ready, you need to link it to the code.
+
+1. Go back to your code editor.
+2. In the root folder of the project, duplicate the file `.env.example` and rename the copy to `.env` (if you haven't already).
+3. Go back to the Firebase Console. If you lost your keys, go to **Project settings** (gear icon) > **General** tab, scroll down to "Your apps", and find the `firebaseConfig` block.
+4. Fill your `.env` file matching the variables. It should look exactly like this:
+
+```env
+VITE_FIREBASE_API_KEY=AIzaSyB...
+VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your-project-id
+VITE_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=1234567890
+VITE_FIREBASE_APP_ID=1:123456...:web:abcde...
+```
+*(Make sure not to include quotation marks `"` around the values).*
+
+### Step 6: Run the Project
+With the database ready and the `.env` filled, you can finally run the project:
+1. Run `npm install` in your terminal if you haven't already.
+2. Run `npm run dev`.
+3. Open `http://localhost:5173`, click on "Login with Google", and start using your own instance of Midas!
