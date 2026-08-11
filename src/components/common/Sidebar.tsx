@@ -9,17 +9,17 @@ export const Sidebar: React.FC = () => {
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }> = [
     { id: 'dashboard', label: 'Dashboard Principal', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'accounts', label: 'Contas & Carteiras', icon: <Wallet className="w-5 h-5" /> },
-    { id: 'transactions', label: 'Registros & Lançamentos', icon: <ArrowLeftRight className="w-5 h-5" /> },
-    { id: 'goals', label: 'Caixinhas (Objetivos)', icon: <Vault className="w-5 h-5" /> },
-    { id: 'investments', label: 'Investimentos & DeFi', icon: <TrendingUp className="w-5 h-5" />, badge: 'DeFi Pro' },
+    { id: 'transactions', label: 'Lançamentos', icon: <ArrowLeftRight className="w-5 h-5" /> },
+    { id: 'goals', label: 'Caixinhas', icon: <Vault className="w-5 h-5" /> },
+    { id: 'investments', label: 'Investimentos', icon: <TrendingUp className="w-5 h-5" />, badge: 'DeFi Pro' },
     { id: 'fixed_expenses', label: 'Gastos Fixos', icon: <Calendar className="w-5 h-5" /> },
-    { id: 'settings', label: 'Segurança & Nuvem', icon: <ShieldCheck className="w-5 h-5" /> },
-    { id: 'family', label: 'Família & Compartilhamento', icon: <Users className="w-5 h-5" /> }
+    { id: 'settings', label: 'Segurança', icon: <ShieldCheck className="w-5 h-5" /> },
+    { id: 'family', label: 'Família', icon: <Users className="w-5 h-5" /> }
   ];
 
   return (
-    <aside className="w-full md:w-64 flex-shrink-0 bg-white/70 dark:bg-dark-card/60 backdrop-blur-md border-r border-gray-200 dark:border-dark-border flex flex-col justify-between p-4">
-      <div className="space-y-1">
+    <aside className="w-full md:w-64 flex-shrink-0 bg-white/70 dark:bg-dark-card/60 backdrop-blur-md border-r border-gray-200 dark:border-dark-border flex flex-col justify-between md:sticky md:top-16 md:h-[calc(100vh-4rem)] z-30">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700">
         <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
           Menu de Navegação
         </div>
@@ -52,7 +52,7 @@ export const Sidebar: React.FC = () => {
       </div>
 
       {/* Caixa de Informação do Projeto */}
-      <div className="mt-8 space-y-3">
+      <div className="p-4 border-t border-gray-200 dark:border-dark-border space-y-3 bg-white/30 dark:bg-dark-card/30">
         <button
           onClick={() => auth.signOut()}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"

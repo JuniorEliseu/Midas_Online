@@ -37,14 +37,14 @@ export const Header: React.FC = () => {
         <div className="flex items-center justify-between h-16 gap-4">
           {/* Logo / Título */}
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center shadow-lg shadow-amber-500/20 text-gray-950 font-bold text-xl tracking-tighter">
+            <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center shadow-md text-gray-950 font-black text-2xl tracking-tighter">
               M
             </div>
-            <div>
-              <h1 className="text-lg font-bold bg-gradient-to-r from-gray-900 via-gray-800 to-gray-600 dark:from-white dark:via-gray-200 dark:to-amber-400 bg-clip-text text-transparent">
-                Midas Wb
+            <div className="flex flex-col justify-center">
+              <h1 className="text-xl font-black tracking-tight text-gray-900 dark:text-white leading-none mb-0.5">
+                Midas
               </h1>
-              <p className="text-[10px] uppercase font-semibold tracking-wider text-amber-500/90 dark:text-amber-400">
+              <p className="text-[8.5px] uppercase font-bold tracking-[0.2em] text-amber-500 dark:text-amber-400 whitespace-nowrap leading-none">
                 Wealth & DeFi Tracker
               </p>
             </div>
@@ -80,14 +80,14 @@ export const Header: React.FC = () => {
             {/* Badge de Status da Conexão / Fallback Offline */}
             <div 
               title={`Fonte: ${quotesSource}`}
-              className={`hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+              className={`hidden sm:flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-medium border whitespace-nowrap ${
                 isOffline
                   ? 'bg-amber-500/10 text-amber-500 border-amber-500/30'
                   : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/30'
               }`}
             >
-              {isOffline ? <WifiOff className="w-3.5 h-3.5 text-amber-500" /> : <Wifi className="w-3.5 h-3.5 text-emerald-500" />}
-              <span>{isOffline ? 'Offline (Cache)' : 'API Ao Vivo'}</span>
+              {isOffline ? <WifiOff className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" /> : <Wifi className="w-3.5 h-3.5 text-emerald-500 flex-shrink-0" />}
+              <span>{isOffline ? 'Offline' : 'API Ao Vivo'}</span>
               <button
                 onClick={() => refreshRates()}
                 disabled={isRefreshingRates}
