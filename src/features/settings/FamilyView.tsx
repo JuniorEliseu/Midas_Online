@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { auth } from '@/services/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { useCollection } from 'react-firebase-hooks/firestore';
+import { db, auth } from '@/services/firebase';
 import { useAppStore } from '@/store/useAppStore';
-import { createFamilyInvite, acceptFamilyInvite, leaveFamily } from '@/services/invites';
+import { createFamilyInvite, acceptFamilyInvite, leaveFamily, closeFamily } from '@/services/invites';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -24,6 +26,15 @@ export const FamilyView: React.FC = () => {
   const [acceptError, setAcceptError] = useState('');
 
   const [isLeaving, setIsLeaving] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // Monitorar se o Admin (anfitrião) tem convidados ativos
+  const invitesRef = collection(db, 'invites');
+  const q = uid ? query(invitesRef, where('creatorId', '==', uid), where('status', '==', 'accepted')) : null;
+  const [activeInvitesSnap] = useCollection(q);
+  
+  const activeMembersCount = activeInvitesSnap?.docs.length || 0;
+  const isHostActive = !isGuest && activeMembersCount > 0;
 
   const handleCreateInvite = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,6 +82,20 @@ export const FamilyView: React.FC = () => {
     }
   };
 
+  const handleCloseFamily = async () => {
+    if (window.confirm("Atenção: Você tem certeza que deseja encerrar o compartilhamento? Isso irá desconectar todos os convidados atuais da sua conta.")) {
+      setIsClosing(true);
+      try {
+        await closeFamily();
+        alert('Compartilhamento familiar encerrado. Os membros foram desconectados.');
+      } catch (err: any) {
+        alert("Erro ao encerrar: " + err.message);
+      } finally {
+        setIsClosing(false);
+      }
+    }
+  };
+
   return (
     <div className="space-y-8 pb-12 animate-in fade-in duration-300 max-w-5xl mx-auto">
       {/* Cabeçalho */}
@@ -85,13 +110,52 @@ export const FamilyView: React.FC = () => {
           </p>
         </div>
         
-        <div className="px-4 py-2 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-100 dark:border-indigo-800/30 rounded-xl flex items-center gap-2">
-          <CheckCircle2 className={`w-4 h-4 ${isGuest ? 'text-amber-500' : 'text-emerald-500'}`} />
+        <div className={`px-4 py-2 border rounded-xl flex items-center gap-2 ${
+          isGuest 
+            ? 'bg-amber-50 dark:bg-amber-900/20 border-amber-100 dark:border-amber-800/30' 
+            : isHostActive 
+              ? 'bg-emerald-50 dark:bg-emerald-900/20 border-emerald-100 dark:border-emerald-800/30'
+              : 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-100 dark:border-indigo-800/30'
+        }`}>
+          <CheckCircle2 className={`w-4 h-4 ${
+            isGuest ? 'text-amber-500' : isHostActive ? 'text-emerald-500' : 'text-indigo-500'
+          }`} />
           <span className="text-xs font-bold text-gray-700 dark:text-gray-300">
-            Status: {isGuest ? 'Membro Convidado' : 'Administrador da Conta'}
+            Status: {isGuest ? 'Membro Convidado' : isHostActive ? 'Modo Família Ativo' : 'Modo Solo'}
           </span>
         </div>
       </div>
+
+      {isHostActive && (
+        <Card 
+          glow 
+          className="bg-gradient-to-r from-emerald-500/10 via-teal-500/5 to-transparent border-emerald-500/30 mb-6"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <div className="p-3 bg-emerald-500/20 rounded-full flex-shrink-0">
+                <Users className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white leading-tight">Compartilhamento Ativo</h3>
+                <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                  Sua conta está sendo acessada por {activeMembersCount} membro(s) convidado(s).
+                </p>
+              </div>
+            </div>
+            
+            <Button
+              variant="danger"
+              onClick={handleCloseFamily}
+              isLoading={isClosing}
+              leftIcon={<LogOut className="w-4 h-4" />}
+              className="w-full sm:w-auto flex-shrink-0"
+            >
+              Encerrar Compartilhamento
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {isGuest ? (
         <Card 

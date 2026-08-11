@@ -1,4 +1,4 @@
-import { collection, doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, setDoc, getDoc, updateDoc, getDocs, query, where } from 'firebase/firestore';
 import { db, auth } from '@/services/firebase';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -71,7 +71,8 @@ export const acceptFamilyInvite = async (inviteId: string, enteredPin: string) =
   // Se o PIN estiver correto, atualizamos o household do usuário logado
   const userRef = doc(db, 'users', uid);
   await updateDoc(userRef, {
-    activeHouseholdId: data.creatorId
+    activeHouseholdId: data.creatorId,
+    acceptedInviteId: inviteId
   });
 
   // Atualiza o store local para sincronizar na hora
@@ -92,10 +93,45 @@ export const leaveFamily = async () => {
   if (!uid) throw new Error("Usuário não autenticado");
 
   const userRef = doc(db, 'users', uid);
+  const userSnap = await getDoc(userRef);
+  
+  if (userSnap.exists()) {
+    const userData = userSnap.data();
+    if (userData.acceptedInviteId) {
+      const inviteRef = doc(db, 'invites', userData.acceptedInviteId);
+      await updateDoc(inviteRef, { status: 'left' }).catch(() => {});
+    } else {
+      // Fallback: se o acceptedInviteId não estiver salvo no perfil (usuário antigo)
+      // Procurar todos os convites aceitos por este UID
+      const invitesRef = collection(db, 'invites');
+      const q = query(invitesRef, where('acceptedBy', '==', uid), where('status', '==', 'accepted'));
+      const snap = await getDocs(q);
+      snap.forEach(async (inviteDoc) => {
+        await updateDoc(inviteDoc.ref, { status: 'left' }).catch(() => {});
+      });
+    }
+  }
+
   await updateDoc(userRef, {
-    activeHouseholdId: uid // Retorna para a própria conta
+    activeHouseholdId: uid,
+    acceptedInviteId: null
   });
 
-  // Atualiza o store local
   useAppStore.getState().setActiveHouseholdId(uid);
+};
+
+export const closeFamily = async () => {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Usuário não autenticado");
+
+  // O administrador encerra todos os convites ativos que ele criou
+  const invitesRef = collection(db, 'invites');
+  const q = query(invitesRef, where('creatorId', '==', uid), where('status', '==', 'accepted'));
+  const snap = await getDocs(q);
+  
+  const promises = snap.docs.map(inviteDoc => 
+    updateDoc(inviteDoc.ref, { status: 'revoked' }).catch(() => {})
+  );
+  
+  await Promise.all(promises);
 };
