@@ -32,8 +32,10 @@ export const GoalsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
   const { data: goalsData } = useFirestoreCollection<any>('goals');
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const { data: categoriesData } = useFirestoreCollection<any>('categories');
   const goals = goalsData || [];
   const accounts = accountsData || [];
+  const categories = categoriesData || [];
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedGoalForAction, setSelectedGoalForAction] = useState<Goal | null>(null);
@@ -41,6 +43,11 @@ export const GoalsView: React.FC = () => {
   const [actionAccountId, setActionAccountId] = useState<string>('');
   const [actionAmount, setActionAmount] = useState('');
   
+  const categoryOptions = categories.map((c: any) => ({ value: c.name, label: c.name }));
+  if (categoryOptions.length === 0) {
+    categoryOptions.push({ value: 'Geral', label: 'Geral (Nenhuma cadastrada)' });
+  }
+
   const [editingDeadlineGoal, setEditingDeadlineGoal] = useState<Goal | null>(null);
   const [newDeadline, setNewDeadline] = useState<string>('');
 
@@ -534,11 +541,11 @@ export const GoalsView: React.FC = () => {
               ]}
             />
           </div>
-          <Input
+          <Select
             label="Categoria Descritiva"
-            placeholder="Ex: Segurança Financeira, Viagem, Cripto Acúmulo"
             {...register('category')}
             error={errors.category?.message}
+            options={categoryOptions}
           />
 
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">

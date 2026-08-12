@@ -44,10 +44,12 @@ export const TransactionsView: React.FC = () => {
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
   const { data: txData } = useFirestoreCollection<any>('transactions', 'date');
   const { data: goalsData } = useFirestoreCollection<any>('goals');
+  const { data: categoriesData } = useFirestoreCollection<any>('categories');
   
   const accounts = accountsData || [];
   const transactions = txData || [];
   const allGoals = goalsData || [];
+  const categories = categoriesData || [];
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
@@ -76,6 +78,16 @@ export const TransactionsView: React.FC = () => {
   const destAccount = accounts.find(a => a.id === parseInt(selectedDestId || '0'));
 
   const needsConversion = selectedType === 'transfer' && sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency;
+
+  const categoryOptions = useMemo(() => {
+    if (selectedType === 'transfer') {
+      return [{ value: 'Transferência', label: 'Transferência' }];
+    }
+    const filtered = categories.filter((c: any) => c.type === selectedType || c.type === 'both');
+    return filtered.length > 0 
+      ? filtered.map((c: any) => ({ value: c.name, label: c.name }))
+      : [{ value: 'Outros', label: 'Outros (Cadastre em Categorias)' }];
+  }, [categories, selectedType]);
 
   const onSubmit = async (data: TxFormValues) => {
     const accId = data.accountId;
@@ -579,25 +591,7 @@ export const TransactionsView: React.FC = () => {
               label="Categoria"
               {...register('category')}
               error={errors.category?.message}
-              options={[
-                { value: 'Salário', label: 'Salário' },
-                { value: 'Freelances', label: 'Freelances' },
-                { value: 'Vendas', label: 'Vendas' },
-                { value: 'Mercado', label: 'Mercado' },
-                { value: 'Delivery', label: 'Delivery' },
-                { value: 'Casa & Reforma', label: 'Casa & Reforma' },
-                { value: 'Aluguéis', label: 'Aluguéis' },
-                { value: 'Transporte e Veículos', label: 'Transporte e Veículos' },
-                { value: 'Saúde e Bem estar', label: 'Saúde e Bem estar' },
-                { value: 'Pet', label: 'Pet' },
-                { value: 'Tecnologia', label: 'Tecnologia' },
-                { value: 'Lazer', label: 'Lazer' },
-                { value: 'Impostos & Multas', label: 'Impostos & Multas' },
-                { value: 'Investimentos', label: 'Investimentos' },
-                { value: 'Saque de Investimento', label: 'Saque de Investimento' },
-                { value: 'Rendimentos DeFi', label: 'Rendimentos DeFi' },
-                { value: 'Saque DeFi', label: 'Saque DeFi' },
-              ]}
+              options={categoryOptions}
             />
           </div>
 

@@ -21,7 +21,8 @@ const fixedExpenseSchema = z.object({
   category: z.string().min(1, 'Informe a categoria'),
   isRecurring: z.boolean(),
   startDate: z.string().min(1, 'Data inicial obrigatória'),
-  endDate: z.string().nullable().optional()
+  endDate: z.string().nullable().optional(),
+  partialAlteration: z.boolean().optional()
 });
 
 type FixedExpenseFormValues = z.infer<typeof fixedExpenseSchema>;
@@ -30,8 +31,10 @@ export const FixedExpensesView: React.FC = () => {
   const { privacyMode } = useAppStore();
   const { data: fixedExpensesData } = useFirestoreCollection<any>('fixedExpenses');
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const { data: categoriesData } = useFirestoreCollection<any>('categories');
   const fixedExpenses = fixedExpensesData || [];
   const accounts = accountsData || [];
+  const categories = categoriesData || [];
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -41,7 +44,8 @@ export const FixedExpensesView: React.FC = () => {
     defaultValues: {
       isRecurring: true,
       startDate: new Date().toISOString().split('T')[0],
-      category: 'Gastos Fixos'
+      category: 'Gastos Fixos',
+      partialAlteration: false
     }
   });
 
@@ -52,7 +56,8 @@ export const FixedExpensesView: React.FC = () => {
     reset({
       isRecurring: true,
       startDate: new Date().toISOString().split('T')[0],
-      category: 'Gastos Fixos'
+      category: 'Gastos Fixos',
+      partialAlteration: false
     });
     setIsModalOpen(true);
   };
@@ -66,7 +71,8 @@ export const FixedExpensesView: React.FC = () => {
       category: expense.category,
       isRecurring: expense.isRecurring,
       startDate: expense.startDate,
-      endDate: expense.endDate
+      endDate: expense.endDate,
+      partialAlteration: false
     });
     setIsModalOpen(true);
   };
@@ -89,7 +95,26 @@ export const FixedExpensesView: React.FC = () => {
     };
 
     if (editingId) {
-      await updateData('fixedExpenses', editingId, { ...payload, lastProcessedMonth: null });
+      if (data.partialAlteration) {
+        // Encerra a despesa antiga no mês anterior à nova data selecionada
+        const [year, month] = data.startDate.split('-');
+        const prevMonthDate = new Date(Number(year), Number(month) - 1, 0); // Dia 0 do mês = último dia do mês anterior
+        const prevMonthYearStr = prevMonthDate.getFullYear().toString();
+        const prevMonthStr = (prevMonthDate.getMonth() + 1).toString().padStart(2, '0');
+        const prevDayStr = prevMonthDate.getDate().toString().padStart(2, '0');
+        const endOfPrevMonth = `${prevMonthYearStr}-${prevMonthStr}-${prevDayStr}`;
+
+        // Atualiza a antiga apenas para encerrar a recorrência na data anterior
+        await updateData('fixedExpenses', editingId, {
+          endDate: endOfPrevMonth,
+          isRecurring: false,
+        });
+
+        // Cria a nova despesa com o novo valor
+        await addData('fixedExpenses', payload);
+      } else {
+        await updateData('fixedExpenses', editingId, { ...payload, lastProcessedMonth: null });
+      }
     } else {
       await addData('fixedExpenses', payload);
     }
@@ -111,6 +136,13 @@ export const FixedExpensesView: React.FC = () => {
     value: acc.id!.toString(),
     label: `${acc.name} (${acc.currency})`
   }));
+
+  const categoryOptions = categories
+    .filter(cat => cat.type === 'expense' || cat.type === 'both')
+    .map(cat => ({
+      value: cat.name,
+      label: cat.name
+    }));
 
   const activeExpenses = fixedExpenses.filter(e => {
     if (e.isRecurring) return true;
@@ -221,7 +253,12 @@ export const FixedExpensesView: React.FC = () => {
           <Input label="Nome da Despesa" placeholder="Ex: Aluguel, Internet..." {...register('name')} error={errors.name?.message} />
           <div className="grid grid-cols-2 gap-4">
             <Input label="Valor" type="number" step="any" placeholder="Ex: 1500.00" {...register('amount')} error={errors.amount?.message} />
-            <Input label="Categoria" placeholder="Ex: Moradia" {...register('category')} error={errors.category?.message} />
+            <Select 
+              label="Categoria" 
+              options={categoryOptions.length > 0 ? categoryOptions : [{ value: 'Gastos Fixos', label: 'Gastos Fixos' }]} 
+              {...register('category')} 
+              error={errors.category?.message} 
+            />
           </div>
           <Select label="Conta para Débito Mensal" options={accountOptions} {...register('accountId')} error={errors.accountId?.message} />
           
@@ -231,6 +268,23 @@ export const FixedExpensesView: React.FC = () => {
               Despesa Recorrente (Sem prazo de término)
             </label>
           </div>
+
+          {editingId && (
+            <div className="flex items-start gap-2 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border border-indigo-200 dark:border-indigo-800">
+              <input type="checkbox" id="partialAlteration" {...register('partialAlteration')} className="w-4 h-4 mt-1 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500" />
+              <div className="flex flex-col group relative">
+                <label htmlFor="partialAlteration" className="text-sm font-semibold text-indigo-900 dark:text-indigo-200 cursor-help border-b border-dashed border-indigo-300">
+                  Alteração Parcial (Preservar histórico anterior)
+                </label>
+                <p className="text-xs text-indigo-700 dark:text-indigo-300 mt-1">
+                  Mantém o preço antigo para os meses anteriores e aplica o novo preço apenas a partir do mês selecionado.
+                </p>
+                <div className="hidden group-hover:block absolute bottom-full left-0 mb-2 w-64 p-2 bg-gray-900 text-white text-xs rounded shadow-lg z-10">
+                  Se marcado, a despesa atual será encerrada no mês anterior à Nova Data Inicial. Uma nova despesa será criada com o valor atualizado, garantindo que os gráficos mantenham a continuidade da categoria sem alterar o passado.
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-4">
             <Input label="Data Inicial (Mês Ref.)" type="date" {...register('startDate')} error={errors.startDate?.message} />

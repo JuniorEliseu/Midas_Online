@@ -115,7 +115,7 @@ export interface BackupPayload {
 }
 
 export interface Category {
-  id: string;
+  id?: string;
   name: string;
   type: 'income' | 'expense' | 'both';
   icon: string;
