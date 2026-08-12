@@ -69,6 +69,19 @@ export const deleteData = async (colName: string, id: string) => {
   return withTimeout(promise, 8000, "deletar");
 };
 
+export const deleteAllUserData = async () => {
+  const hid = getHouseholdId();
+  if (!hid) return;
+  const collections = ['accounts', 'transactions', 'goals', 'investments', 'defiPools', 'fixedExpenses'];
+  for (const col of collections) {
+    const q = collection(db, `users/${hid}/${col}`);
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  }
+};
+
 export const autoInitIfEmpty = async (): Promise<void> => {
   // Com o Firebase, não vamos encher a nuvem de dados mock.
   // Pode ser implementado um botão manual de "Seed" nas configurações se desejado.
