@@ -169,7 +169,8 @@ export const Dashboard: React.FC = () => {
     }
 
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       if (diffMonths >= 0 && diffMonths <= 11) {
         const index = 11 - diffMonths;
@@ -275,7 +276,8 @@ export const Dashboard: React.FC = () => {
     }
 
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       if (diffMonths >= 0 && diffMonths <= 5) {
         const index = 5 - diffMonths;
@@ -320,7 +322,8 @@ export const Dashboard: React.FC = () => {
 
     const now = new Date();
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       if (diffMonths >= 0 && diffMonths <= 5) { // Últimos 6 meses
         const acc = accounts.find(a => a.id === tx.accountId);

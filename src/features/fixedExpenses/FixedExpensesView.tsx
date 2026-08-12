@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { addData, updateData, deleteData, processFixedExpenses } from '@/services/db';
+import { addData, updateData, processFixedExpenses, deleteFixedExpenseCascade } from '@/services/db';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import { formatCurrency } from '@/utils/formatters';
@@ -21,7 +21,7 @@ const fixedExpenseSchema = z.object({
   category: z.string().min(1, 'Informe a categoria'),
   isRecurring: z.boolean(),
   startDate: z.string().min(1, 'Data inicial obrigatória'),
-  endDate: z.string().optional()
+  endDate: z.string().nullable().optional()
 });
 
 type FixedExpenseFormValues = z.infer<typeof fixedExpenseSchema>;
@@ -102,8 +102,8 @@ export const FixedExpensesView: React.FC = () => {
 
   const handleDelete = async (id?: string) => {
     if (!id) return;
-    if (window.confirm('Tem certeza que deseja apagar esta despesa fixa na nuvem?')) {
-      await deleteData('fixedExpenses', id);
+    if (window.confirm('Tem certeza que deseja apagar esta despesa fixa na nuvem? Isso também apagará o histórico dela nos gráficos.')) {
+      await deleteFixedExpenseCascade(id);
     }
   };
 
