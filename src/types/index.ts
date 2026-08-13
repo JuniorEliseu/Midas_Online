@@ -49,6 +49,8 @@ export interface Goal {
   color: string;
   icon?: string;
   category?: string;
+  isIdea?: boolean;
+  description?: string;
 }
 
 export interface Investment {
