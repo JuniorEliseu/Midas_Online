@@ -32,11 +32,20 @@ export const Dashboard: React.FC = () => {
     let accTotal = 0;
     let cryptoAccountsTotal = 0;
     accounts.forEach(acc => {
-      const val = convertCurrency(acc.initialBalance, acc.currency, baseCurrency, quotes);
-      if (acc.type === 'cripto') {
+      if (acc.type === 'cripto' && acc.cryptoBalances) {
+        let val = 0;
+        val += convertCurrency(acc.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
         cryptoAccountsTotal += val;
       } else {
-        accTotal += val;
+        const val = convertCurrency(acc.initialBalance, acc.currency, baseCurrency, quotes);
+        if (acc.type === 'cripto') {
+          cryptoAccountsTotal += val;
+        } else {
+          accTotal += val;
+        }
       }
     });
 

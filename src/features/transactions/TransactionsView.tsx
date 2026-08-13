@@ -31,6 +31,8 @@ const transactionSchema = z.object({
   destinationAccountId: z.string().optional(),
   amount: z.string().min(1, 'Informe um valor'),
   destinationAmount: z.string().optional(),
+  cryptoToken: z.string().optional(),
+  destinationCryptoToken: z.string().optional(),
   category: z.string().min(2, 'Informe ou selecione a categoria'),
   description: z.string().min(3, 'A descrição deve ter ao menos 3 letras'),
   date: z.string().min(1, 'Informe a data')
@@ -63,6 +65,8 @@ export const TransactionsView: React.FC = () => {
       destinationAccountId: '',
       amount: '',
       destinationAmount: '',
+      cryptoToken: 'USDC',
+      destinationCryptoToken: 'USDC',
       category: 'Mercado',
       description: '',
       date: new Date().toISOString().split('T')[0]
@@ -73,6 +77,8 @@ export const TransactionsView: React.FC = () => {
   const selectedAccountId = useWatch({ control, name: 'accountId' });
   const selectedDestId = useWatch({ control, name: 'destinationAccountId' });
   const enteredAmount = useWatch({ control, name: 'amount' });
+  const selectedCryptoToken = useWatch({ control, name: 'cryptoToken' });
+  const selectedDestCryptoToken = useWatch({ control, name: 'destinationCryptoToken' });
 
   const sourceAccount = accounts.find(a => a.id === parseInt(selectedAccountId || '0'));
   const destAccount = accounts.find(a => a.id === parseInt(selectedDestId || '0'));
@@ -135,15 +141,32 @@ export const TransactionsView: React.FC = () => {
         destinationAccountId: destAccId || null,
         amount: amountNum,
         destinationAmount: destAccId ? destAmountParsed : null,
+        cryptoToken: (orig.type === 'cripto' && data.cryptoToken) ? data.cryptoToken : null,
+        destinationCryptoToken: (destAccId && destAccount?.type === 'cripto' && data.destinationCryptoToken) ? data.destinationCryptoToken : null,
         category: data.category,
         description: data.description,
         date: data.date
       });
 
+      const applyBalanceChange = (acc: any, amt: number, token?: string) => {
+        if (acc.type === 'cripto' && token && acc.cryptoBalances) {
+          const newB = { ...acc.cryptoBalances };
+          newB[token] = (newB[token] || 0) + amt;
+          // recalculate total initialBalance in USDC just for safety
+          const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                          (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                          (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                          newB.USDC;
+          return { cryptoBalances: newB, initialBalance: newUSDC };
+        } else {
+          return { initialBalance: acc.initialBalance + amt };
+        }
+      };
+
       if (data.type === 'income') {
-        await updateData('accounts', accId, { initialBalance: orig.initialBalance + amountNum });
+        await updateData('accounts', accId, applyBalanceChange(orig, amountNum, data.cryptoToken));
       } else if (data.type === 'expense' || data.type === 'transfer') {
-        await updateData('accounts', accId, { initialBalance: orig.initialBalance - amountNum });
+        await updateData('accounts', accId, applyBalanceChange(orig, -amountNum, data.cryptoToken));
         
         if (shortfall > 0) {
           let remainingShortfall = shortfall;
@@ -174,12 +197,9 @@ export const TransactionsView: React.FC = () => {
         }
       }
 
-      if (data.type === 'transfer' && destAccId) {
-        const dest = accounts.find((a: any) => a.id === destAccId);
-        if (dest) {
-          const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
-          await updateData('accounts', destAccId, { initialBalance: dest.initialBalance + destAmountParsed });
-        }
+      if (data.type === 'transfer' && destAccId && destAccount) {
+        const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
+        await updateData('accounts', destAccId, applyBalanceChange(destAccount, destAmountParsed, data.destinationCryptoToken));
       }
 
     reset();
@@ -195,23 +215,33 @@ export const TransactionsView: React.FC = () => {
           await deleteData('transactions', id as string);
           
           const acc = accounts.find((a: any) => a.id === tx.accountId);
-          if (acc) {
-            let newBalance = acc.initialBalance;
-            if (tx.type === 'income') {
-              newBalance = acc.initialBalance - tx.amount;
-            } else if (tx.type === 'expense' || tx.type === 'transfer') {
-              newBalance = acc.initialBalance + tx.amount;
+          const applyRevert = (acc: any, amt: number, token?: string) => {
+            if (acc.type === 'cripto' && token && acc.cryptoBalances) {
+              const newB = { ...acc.cryptoBalances };
+              newB[token] = (newB[token] || 0) + amt;
+              const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                              (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                              (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                              newB.USDC;
+              return { cryptoBalances: newB, initialBalance: newUSDC };
+            } else {
+              return { initialBalance: acc.initialBalance + amt };
             }
-            await updateData('accounts', tx.accountId, { initialBalance: newBalance });
+          };
+
+          if (acc) {
+            let revertAmount = tx.amount;
+            if (tx.type === 'income') revertAmount = -tx.amount;
+            else if (tx.type === 'expense' || tx.type === 'transfer') revertAmount = tx.amount;
+            
+            await updateData('accounts', tx.accountId, applyRevert(acc, revertAmount, tx.cryptoToken));
           }
 
           if (tx.type === 'transfer' && tx.destinationAccountId) {
             const destAcc = accounts.find((a: any) => a.id === tx.destinationAccountId);
             if (destAcc) {
-              const amountToRevert = tx.destinationAmount || tx.amount;
-              await updateData('accounts', tx.destinationAccountId, { 
-                initialBalance: destAcc.initialBalance - amountToRevert 
-              });
+              const amountToRevert = -(tx.destinationAmount || tx.amount);
+              await updateData('accounts', tx.destinationAccountId, applyRevert(destAcc, amountToRevert, tx.destinationCryptoToken));
             }
           }
         } catch (err) {
@@ -515,6 +545,20 @@ export const TransactionsView: React.FC = () => {
             />
           </div>
 
+          {sourceAccount?.type === 'cripto' && (
+            <Select
+              label="Moeda de Origem (Token Cripto)"
+              {...register('cryptoToken')}
+              error={errors.cryptoToken?.message}
+              options={[
+                { value: 'USDC', label: 'USDC' },
+                { value: 'BTC', label: 'BTC' },
+                { value: 'ETH', label: 'ETH' },
+                { value: 'SOL', label: 'SOL' },
+              ]}
+            />
+          )}
+
           {selectedType === 'transfer' && (
             <Select
               label="Conta de Destino (Transferência)"
@@ -523,6 +567,20 @@ export const TransactionsView: React.FC = () => {
               options={[
                 { value: '', label: '-- Selecione a conta de destino --' },
                 ...accountOptions
+              ]}
+            />
+          )}
+
+          {selectedType === 'transfer' && destAccount?.type === 'cripto' && (
+            <Select
+              label="Moeda de Destino (Token Cripto)"
+              {...register('destinationCryptoToken')}
+              error={errors.destinationCryptoToken?.message}
+              options={[
+                { value: 'USDC', label: 'USDC' },
+                { value: 'BTC', label: 'BTC' },
+                { value: 'ETH', label: 'ETH' },
+                { value: 'SOL', label: 'SOL' },
               ]}
             />
           )}
