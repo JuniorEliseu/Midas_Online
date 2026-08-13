@@ -95,8 +95,8 @@ export const TransactionsView: React.FC = () => {
   const selectedCryptoToken = useWatch({ control, name: 'cryptoToken' });
   const selectedDestCryptoToken = useWatch({ control, name: 'destinationCryptoToken' });
 
-  const sourceAccount = accounts.find(a => a.id === parseInt(selectedAccountId || '0'));
-  const destAccount = accounts.find(a => a.id === parseInt(selectedDestId || '0'));
+  const sourceAccount = accounts.find(a => a.id === selectedAccountId);
+  const destAccount = accounts.find(a => a.id === selectedDestId);
 
   const needsConversion = selectedType === 'transfer' && sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency;
 
@@ -116,6 +116,7 @@ export const TransactionsView: React.FC = () => {
     if (isNaN(amountNum) || !accId) return;
 
     const destAccId = data.destinationAccountId;
+    const destAccountSubmit = destAccId ? accounts.find((a: any) => a.id === destAccId) : undefined;
 
     // Checagem prévia de impacto nas caixinhas (Goals)
     const orig = accounts.find((a: any) => a.id === accId);
@@ -212,9 +213,9 @@ export const TransactionsView: React.FC = () => {
         }
       }
 
-      if (data.type === 'transfer' && destAccId && destAccount) {
+      if (data.type === 'transfer' && destAccId && destAccountSubmit) {
         const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
-        await updateData('accounts', destAccId, applyBalanceChange(destAccount, destAmountParsed, data.destinationCryptoToken));
+        await updateData('accounts', destAccId, applyBalanceChange(destAccountSubmit, destAmountParsed, data.destinationCryptoToken));
       }
 
     reset();
