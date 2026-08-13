@@ -164,17 +164,46 @@ export const InvestmentsView: React.FC = () => {
     if (data.accountId) {
       const acc = accounts.find((a: any) => a.id === data.accountId);
       if (acc) {
-        const tvlInAccCurrency = convertCurrency(isNaN(tvl) ? 0 : tvl, 'USD', acc.currency, quotes);
-        await updateData('accounts', acc.id, { initialBalance: acc.initialBalance - tvlInAccCurrency });
+        const tvlValue = isNaN(tvl) ? 0 : tvl;
         
-        await addData('transactions', {
-          type: 'expense',
-          accountId: acc.id,
-          amount: tvlInAccCurrency,
-          category: 'Investimentos',
-          description: `Posição DeFi em ${data.protocol}`,
-          date: new Date().toISOString().split('T')[0]
-        });
+        if (acc.type === 'cripto') {
+          const usdcBalance = acc.cryptoBalances?.USDC || 0;
+          if (usdcBalance < tvlValue) {
+            alert('Saldo de USDC insuficiente na carteira cripto. Para criar a pool, você precisa ter saldo em dólar (USDC) equivalente ao valor da pool.');
+            return;
+          }
+          
+          const newB = { ...acc.cryptoBalances };
+          newB.USDC -= tvlValue;
+          const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                          (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                          (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                          newB.USDC;
+                          
+          await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+          
+          await addData('transactions', {
+            type: 'expense',
+            accountId: acc.id,
+            amount: tvlValue,
+            cryptoToken: 'USDC',
+            category: 'Investimentos',
+            description: `Posição DeFi em ${data.protocol}`,
+            date: new Date().toISOString().split('T')[0]
+          });
+        } else {
+          const tvlInAccCurrency = convertCurrency(tvlValue, 'USD', acc.currency, quotes);
+          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance - tvlInAccCurrency });
+          
+          await addData('transactions', {
+            type: 'expense',
+            accountId: acc.id,
+            amount: tvlInAccCurrency,
+            category: 'Investimentos',
+            description: `Posição DeFi em ${data.protocol}`,
+            date: new Date().toISOString().split('T')[0]
+          });
+        }
       }
     }
 
@@ -212,9 +241,6 @@ export const InvestmentsView: React.FC = () => {
     const acc = accounts.find((a: any) => a.id === harvestAccountId);
     if (!pool || !acc) return;
 
-    // Convertendo o valor colhido de USD para a moeda da conta de destino
-    const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
-
     // Atualiza a pool
     await updateData('defiPools', selectedItemId, { 
       pendingRewardsUSD: 0, // Zera as recompensas pendentes
@@ -222,18 +248,40 @@ export const InvestmentsView: React.FC = () => {
       totalHarvestedUSD: (pool.totalHarvestedUSD || 0) + amount
     });
 
-    // Atualiza a conta de destino
-    await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+    if (acc.type === 'cripto') {
+      const newB = { ...acc.cryptoBalances };
+      newB.USDC = (newB.USDC || 0) + amount;
+      const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                      (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                      (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                      newB.USDC;
+      await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+      await addData('transactions', {
+        type: 'income',
+        accountId: acc.id,
+        amount: amount,
+        cryptoToken: 'USDC',
+        category: 'Rendimentos DeFi',
+        description: `Harvest de ${pool.protocol}`,
+        date: new Date().toISOString().split('T')[0]
+      });
+    } else {
+      // Convertendo o valor colhido de USD para a moeda da conta de destino
+      const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
 
-    // Registra a transação de fluxo de caixa
-    await addData('transactions', {
-      type: 'income',
-      accountId: acc.id,
-      amount: amountInAccCurrency,
-      category: 'Rendimentos DeFi',
-      description: `Harvest de ${pool.protocol}`,
-      date: new Date().toISOString().split('T')[0]
-    });
+      // Atualiza a conta de destino
+      await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+
+      // Registra a transação de fluxo de caixa
+      await addData('transactions', {
+        type: 'income',
+        accountId: acc.id,
+        amount: amountInAccCurrency,
+        category: 'Rendimentos DeFi',
+        description: `Harvest de ${pool.protocol}`,
+        date: new Date().toISOString().split('T')[0]
+      });
+    }
 
     setHarvestModalOpen(false);
   };
@@ -329,16 +377,35 @@ export const InvestmentsView: React.FC = () => {
       if (!isNaN(amount) && amount > 0) {
         const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
         if (acc) {
-          const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
-          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
-          await addData('transactions', {
-            type: 'income',
-            accountId: acc.id,
-            amount: amountInAccCurrency,
-            category: 'Saque de Investimento',
-            description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
-            date: new Date().toISOString().split('T')[0]
-          });
+          if (acc.type === 'cripto') {
+            const newB = { ...acc.cryptoBalances };
+            newB.USDC = (newB.USDC || 0) + amount;
+            const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                            (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                            (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                            newB.USDC;
+            await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+            await addData('transactions', {
+              type: 'income',
+              accountId: acc.id,
+              amount: amount,
+              cryptoToken: 'USDC',
+              category: 'Saque de Investimento',
+              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
+              date: new Date().toISOString().split('T')[0]
+            });
+          } else {
+            const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
+            await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+            await addData('transactions', {
+              type: 'income',
+              accountId: acc.id,
+              amount: amountInAccCurrency,
+              category: 'Saque de Investimento',
+              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
+              date: new Date().toISOString().split('T')[0]
+            });
+          }
         }
       }
     }
