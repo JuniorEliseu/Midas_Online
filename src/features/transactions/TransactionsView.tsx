@@ -56,6 +56,21 @@ export const TransactionsView: React.FC = () => {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  
+  const [filterType, setFilterType] = useState<string>('');
+  const [filterCategory, setFilterCategory] = useState<string>('');
+  const [filterAccount, setFilterAccount] = useState<string>('');
+
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter((tx: any) => {
+      const matchType = filterType ? tx.type === filterType : true;
+      const matchCategory = filterCategory ? tx.category === filterCategory : true;
+      const matchAccount = filterAccount 
+        ? (tx.accountId?.toString() === filterAccount || tx.destinationAccountId?.toString() === filterAccount)
+        : true;
+      return matchType && matchCategory && matchAccount;
+    });
+  }, [transactions, filterType, filterCategory, filterAccount]);
 
   const { register, handleSubmit, reset, control, setValue, formState: { errors, isSubmitting } } = useForm<TxFormValues>({
     resolver: zodResolver(transactionSchema),
@@ -380,7 +395,7 @@ export const TransactionsView: React.FC = () => {
   ], [accounts, privacyMode]);
 
   const table = useReactTable({
-    data: transactions,
+    data: filteredTransactions,
     columns,
     state: { sorting, globalFilter },
     onSortingChange: setSorting,
@@ -389,6 +404,7 @@ export const TransactionsView: React.FC = () => {
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     initialState: {
       pagination: { pageIndex: 0, pageSize: 8 }
     }
@@ -438,17 +454,50 @@ export const TransactionsView: React.FC = () => {
 
       {/* TanStack Table Container */}
       <Card className="p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="w-full sm:w-72">
-            <Input
-              placeholder="Buscar por descrição ou categoria..."
-              value={globalFilter}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              leftIcon={<Search className="w-4 h-4" />}
-            />
+        <div className="flex flex-col gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="w-full sm:w-72">
+              <Input
+                placeholder="Buscar por descrição ou categoria..."
+                value={globalFilter}
+                onChange={(e) => setGlobalFilter(e.target.value)}
+                leftIcon={<Search className="w-4 h-4" />}
+              />
+            </div>
+            <div className="text-xs text-gray-500 font-medium">
+              Mostrando <strong>{table.getRowModel().rows.length}</strong> de <strong>{filteredTransactions.length}</strong> registros
+            </div>
           </div>
-          <div className="text-xs text-gray-500 font-medium">
-            Mostrando <strong>{table.getRowModel().rows.length}</strong> de <strong>{transactions.length}</strong> registros
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Select
+              label=""
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              options={[
+                { value: '', label: 'Todos os Tipos' },
+                { value: 'income', label: 'Entradas' },
+                { value: 'expense', label: 'Saídas' },
+                { value: 'transfer', label: 'Transferências' }
+              ]}
+            />
+            <Select
+              label=""
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              options={[
+                { value: '', label: 'Todas as Categorias' },
+                ...Array.from(new Set(transactions.map((t: any) => t.category))).filter(Boolean).map(c => ({ value: c as string, label: c as string }))
+              ]}
+            />
+            <Select
+              label=""
+              value={filterAccount}
+              onChange={(e) => setFilterAccount(e.target.value)}
+              options={[
+                { value: '', label: 'Todas as Contas' },
+                ...accountOptions
+              ]}
+            />
           </div>
         </div>
 
