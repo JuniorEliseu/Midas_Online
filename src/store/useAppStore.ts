@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { BaseCurrency } from '@/types';
 import { fetchLiveRates } from '@/services/api';
 
-export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories';
+export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories' | 'dca';
 export type ThemeMode = 'dark' | 'light';
 
 interface AppState {
@@ -18,6 +18,10 @@ interface AppState {
   isRefreshingRates: boolean;
   activeHouseholdId: string | null;
 
+  // Manual Pricing
+  manualPricingEnabled: boolean;
+  manualQuotes: Record<string, number>;
+
   // Actions
   toggleTheme: () => void;
   setBaseCurrency: (currency: BaseCurrency) => void;
@@ -26,6 +30,8 @@ interface AppState {
   refreshRates: () => Promise<void>;
   initTheme: () => void;
   setActiveHouseholdId: (id: string | null) => void;
+  setManualPricingEnabled: (enabled: boolean) => void;
+  updateManualQuote: (asset: string, price: number) => void;
 }
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -40,6 +46,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   quotesSource: 'Carregando...',
   isRefreshingRates: false,
   activeHouseholdId: null,
+
+  manualPricingEnabled: localStorage.getItem('midas_manual_pricing') === 'true',
+  manualQuotes: JSON.parse(localStorage.getItem('midas_manual_quotes') || '{"BTC":60000,"ETH":2500,"SOL":140,"USD":5.50,"USDC":5.50}'),
 
   toggleTheme: () => {
     const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
@@ -97,5 +106,17 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setActiveHouseholdId: (activeHouseholdId: string | null) => {
     set({ activeHouseholdId });
+  },
+
+  setManualPricingEnabled: (enabled: boolean) => {
+    localStorage.setItem('midas_manual_pricing', enabled ? 'true' : 'false');
+    set({ manualPricingEnabled: enabled });
+  },
+
+  updateManualQuote: (asset: string, price: number) => {
+    const current = get().manualQuotes;
+    const next = { ...current, [asset]: price };
+    localStorage.setItem('midas_manual_quotes', JSON.stringify(next));
+    set({ manualQuotes: next });
   }
 }));

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { addData, updateData, deleteData } from '@/services/db';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
-import type { AccountType, Currency } from '@/types';
+import type { Account, AccountType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/Badge';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft, SlidersHorizontal } from 'lucide-react';
+import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft, SlidersHorizontal, Target } from 'lucide-react';
 
 const accountSchema = z.object({
   name: z.string().min(3, 'O nome da conta deve ter pelo menos 3 caracteres'),
@@ -26,6 +26,7 @@ const accountSchema = z.object({
   balETH: z.string().optional(),
   balSOL: z.string().optional(),
   balUSDC: z.string().optional(),
+  dcaEnabled: z.boolean().optional(),
 });
 
 const swapSchema = z.object({
@@ -48,7 +49,14 @@ type SwapFormValues = z.infer<typeof swapSchema>;
 type AdjustFormValues = z.infer<typeof adjustSchema>;
 
 export const AccountsView: React.FC = () => {
-  const { baseCurrency, quotes, privacyMode } = useAppStore();
+  const { baseCurrency, quotes, manualPricingEnabled, manualQuotes, privacyMode } = useAppStore();
+  const effectiveQuotes = { ...quotes };
+  if (manualPricingEnabled) {
+    const usdcRate = quotes['USDC'] || 1;
+    ['BTC', 'ETH', 'SOL'].forEach(asset => {
+      if (manualQuotes[asset]) effectiveQuotes[asset] = manualQuotes[asset] * usdcRate;
+    });
+  }
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
   const { data: goalsData } = useFirestoreCollection<any>('goals');
   const accounts = accountsData || [];
@@ -87,6 +95,7 @@ export const AccountsView: React.FC = () => {
       balETH: '0',
       balSOL: '0',
       balUSDC: '0',
+      dcaEnabled: false,
     }
   });
 
@@ -120,9 +129,9 @@ export const AccountsView: React.FC = () => {
       };
       
       // Calculate total USDC equivalent for initialBalance fallback
-      parsedBalance = (cryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
-                      (cryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
-                      (cryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
+      parsedBalance = (cryptoBalances.BTC * (effectiveQuotes.BTC / effectiveQuotes.USDC)) +
+                      (cryptoBalances.ETH * (effectiveQuotes.ETH / effectiveQuotes.USDC)) +
+                      (cryptoBalances.SOL * (effectiveQuotes.SOL / effectiveQuotes.USDC)) +
                       cryptoBalances.USDC;
       
       data.currency = 'USDC'; // Cripto master currency
@@ -138,7 +147,8 @@ export const AccountsView: React.FC = () => {
       currency: data.currency as Currency,
       initialBalance: parsedBalance,
       color: data.color,
-      icon: data.type === 'banco' ? 'landmark' : data.type === 'corretora' ? 'trending-up' : data.type === 'cripto' ? 'coins' : 'vault'
+      icon: data.type === 'banco' ? 'landmark' : data.type === 'corretora' ? 'trending-up' : data.type === 'cripto' ? 'coins' : 'vault',
+      dcaEnabled: data.dcaEnabled ?? false,
     };
 
     if (isCripto && cryptoBalances) {
@@ -167,6 +177,13 @@ export const AccountsView: React.FC = () => {
     if (window.confirm('Tem certeza que deseja remover esta conta da nuvem? (Todas as transações atreladas devem ser deletadas manualmente)')) {
       await deleteData('accounts', id);
     }
+  };
+
+  const handleToggleDca = async (account: Account) => {
+    if (!account.id) return;
+    await updateData('accounts', account.id, {
+      dcaEnabled: !account.dcaEnabled
+    });
   };
 
   const handleOpenDelegate = (accountId: string) => {
@@ -446,13 +463,13 @@ export const AccountsView: React.FC = () => {
           {filteredAccounts.map((account) => {
             let convertedVal = 0;
             if (account.type === 'cripto' && account.cryptoBalances) {
-              const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
-              const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
-              const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
-              const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
+              const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, effectiveQuotes);
+              const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, effectiveQuotes);
+              const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, effectiveQuotes);
+              const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, effectiveQuotes);
               convertedVal = btcVal + ethVal + solVal + usdcVal;
             } else {
-              convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
+              convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, effectiveQuotes);
             }
             const isDifferentCurr = account.currency !== baseCurrency && account.type !== 'cripto';
 
@@ -463,19 +480,19 @@ export const AccountsView: React.FC = () => {
                 if (alloc) {
                   // A alocação foi guardada na moeda da caixinha (goal.currency).
                   // Precisamos converter de volta para a moeda da conta.
-                  return sum + convertCurrency(alloc.amount, goal.currency, account.currency, quotes);
+                  return sum + convertCurrency(alloc.amount, goal.currency, account.currency, effectiveQuotes);
                 }
               } else if (goal.accountId === account.id) {
-                return sum + convertCurrency(goal.currentAmount, goal.currency, account.currency, quotes);
+                return sum + convertCurrency(goal.currentAmount, goal.currency, account.currency, effectiveQuotes);
               }
               return sum;
             }, 0);
 
             let displayBalanceNative = account.initialBalance;
             if (account.type === 'cripto' && account.cryptoBalances) {
-              const btcUSDC = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', 'USDC', quotes);
-              const ethUSDC = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', 'USDC', quotes);
-              const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', quotes);
+              const btcUSDC = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', 'USDC', effectiveQuotes);
+              const ethUSDC = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', 'USDC', effectiveQuotes);
+              const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', effectiveQuotes);
               const usdcUSDC = account.cryptoBalances.USDC || 0;
               displayBalanceNative = btcUSDC + ethUSDC + solUSDC + usdcUSDC;
             }
@@ -506,9 +523,24 @@ export const AccountsView: React.FC = () => {
                         </span>
                       </div>
                     </div>
-                    <Badge variant={account.type === 'cripto' ? 'purple' : account.type === 'corretora' ? 'success' : 'info'}>
-                      {account.currency}
-                    </Badge>
+                    <div className="flex flex-col items-end gap-2">
+                      <Badge variant={account.type === 'cripto' ? 'purple' : account.type === 'corretora' ? 'success' : 'info'}>
+                        {account.currency}
+                      </Badge>
+                      {account.type === 'cripto' && (
+                        <button
+                          onClick={() => handleToggleDca(account)}
+                          className={`p-1 rounded-md transition-colors flex items-center gap-1 text-[10px] font-bold px-1.5 border ${
+                            account.dcaEnabled 
+                            ? 'text-indigo-600 border-indigo-200 bg-indigo-50 dark:text-indigo-400 dark:border-indigo-800 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50' 
+                            : 'text-gray-400 border-gray-200 bg-gray-50 dark:text-gray-500 dark:border-gray-800 dark:bg-gray-800/50 hover:bg-gray-100 dark:hover:bg-gray-800'
+                          }`}
+                          title={account.dcaEnabled ? "DCA Ativado - Clique para desativar" : "DCA Desativado - Clique para ativar"}
+                        >
+                          <Target className="w-3 h-3" /> {account.dcaEnabled ? 'DCA ON' : 'DCA OFF'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Exibição de Saldo */}
@@ -727,18 +759,32 @@ export const AccountsView: React.FC = () => {
           )}
 
           <div className="grid grid-cols-2 gap-4">
-            <Select
-              label="Cor do Tema da Conta"
-              {...register('color')}
-              options={[
-                { value: '#3B82F6', label: '🔵 Azul Midas' },
-                { value: '#8B5CF6', label: '🟣 Roxo FinTech' },
-                { value: '#F59E0B', label: '🟡 Dourado Corretora' },
-                { value: '#10B981', label: '🟢 Verde Lucro' },
-                { value: '#F43F5E', label: '🔴 Rosa Moderno' },
-                { value: '#06B6D4', label: 'Ciano Cripto' },
-              ]}
-            />
+              <Select
+                label="Cor do Tema da Conta"
+                {...register('color')}
+                options={[
+                  { value: '#3B82F6', label: '🔵 Azul Midas' },
+                  { value: '#8B5CF6', label: '🟣 Roxo FinTech' },
+                  { value: '#F59E0B', label: '🟡 Dourado Corretora' },
+                  { value: '#10B981', label: '🟢 Verde Lucro' },
+                  { value: '#F43F5E', label: '🔴 Rosa Moderno' },
+                  { value: '#06B6D4', label: 'Ciano Cripto' },
+                ]}
+              />
+            </div>
+
+          <div className="pt-2 border-t border-gray-100 dark:border-gray-800/80">
+            <label className="flex items-center gap-3 cursor-pointer">
+              <input 
+                type="checkbox" 
+                {...register('dcaEnabled')}
+                className="w-4 h-4 text-brand-primary bg-gray-100 border-gray-300 rounded focus:ring-brand-primary focus:ring-2 dark:bg-gray-700 dark:border-gray-600"
+              />
+              <div>
+                <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 block">Habilitar Gerenciamento DCA</span>
+                <span className="text-xs text-gray-500 dark:text-gray-400 block">Permite que esta conta participe da central avançada de gestão de preços DCA.</span>
+              </div>
+            </label>
           </div>
 
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">

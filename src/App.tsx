@@ -12,6 +12,7 @@ import { FixedExpensesView } from '@/features/fixedExpenses/FixedExpensesView';
 import { CategoriesView } from '@/features/categories/CategoriesView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { FamilyView } from '@/features/settings/FamilyView';
+import { DCAView } from '@/features/dca/DCAView';
 import { Loader2 } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '@/services/firebase';
@@ -62,6 +63,8 @@ export function App() {
         return <SettingsView />;
       case 'family':
         return <FamilyView />;
+      case 'dca':
+        return <DCAView />;
       default:
         return <Dashboard />;
     }

@@ -1,7 +1,7 @@
 
 import { useAppStore, type ActiveTab } from '@/store/useAppStore';
 import { auth } from '@/services/firebase';
-import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users, Tags } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users, Tags, Target } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab } = useAppStore();
@@ -12,6 +12,7 @@ export const Sidebar: React.FC = () => {
     { id: 'transactions', label: 'Lançamentos', icon: <ArrowLeftRight className="w-5 h-5" /> },
     { id: 'goals', label: 'Caixinhas', icon: <Vault className="w-5 h-5" /> },
     { id: 'investments', label: 'Investimentos', icon: <TrendingUp className="w-5 h-5" />, badge: 'DeFi Pro' },
+    { id: 'dca', label: 'Gestão de DCA', icon: <Target className="w-5 h-5 text-indigo-500" />, badge: 'Novo' },
     { id: 'fixed_expenses', label: 'Gastos Fixos', icon: <Calendar className="w-5 h-5" /> },
     { id: 'settings', label: 'Segurança', icon: <ShieldCheck className="w-5 h-5" /> },
     { id: 'categories', label: 'Categorias', icon: <Tags className="w-5 h-5" /> },
@@ -26,28 +27,37 @@ export const Sidebar: React.FC = () => {
         </div>
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
+          const isConfigStart = item.id === 'settings';
           return (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
-                isActive
-                  ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 dark:from-blue-500/20 dark:to-indigo-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 shadow-sm font-semibold'
-                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-gray-200'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <span className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}>
-                  {item.icon}
-                </span>
-                <span>{item.label}</span>
-              </div>
-              {item.badge && (
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/30">
-                  {item.badge}
-                </span>
+            <div key={item.id}>
+              {isConfigStart && (
+                <div className="pt-3 mt-3 mb-2 border-t border-gray-200/60 dark:border-gray-800/80 px-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                    Ajustes & Sistema
+                  </span>
+                </div>
               )}
-            </button>
+              <button
+                onClick={() => setActiveTab(item.id)}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                  isActive
+                    ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 dark:from-blue-500/20 dark:to-indigo-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 shadow-sm font-semibold'
+                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-gray-200'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <span className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}>
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
+                </div>
+                {item.badge && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/30">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            </div>
           );
         })}
       </div>

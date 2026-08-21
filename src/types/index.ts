@@ -13,6 +13,7 @@ export interface Account {
   cryptoBalances?: Record<string, number>; // Novo: saldos separados por token para contas 'cripto'
   color: string;
   icon?: string;
+  dcaEnabled?: boolean; // Habilita a conta no módulo de DCA
   updatedAt: string;
 }
 
@@ -125,4 +126,27 @@ export interface Category {
   type: 'income' | 'expense' | 'both';
   icon: string;
   color: string;
+}
+
+export interface DCARegion {
+  id?: string;
+  asset: string; // ex: 'BTC'
+  type: 'sell' | 'buy';
+  minPrice: number;
+  maxPrice: number;
+  percentage?: number; // Percentual planejado (0 a 100)
+  enabled: boolean;
+}
+
+export interface DCAOperation {
+  id?: string;
+  accountId: string;
+  asset: string; 
+  type: 'sell' | 'buy';
+  amountAsset: number;
+  executedPrice: number;
+  totalUSDC: number;
+  date: string;
+  regionId?: string; // ID da DCARegion, se aplicável
+  notes?: string;
 }

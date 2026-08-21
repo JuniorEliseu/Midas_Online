@@ -10,7 +10,7 @@ import { ShieldCheck, RefreshCw, Database, Sparkles, Trash2, AlertTriangle } fro
 import { deleteAllUserData } from '@/services/db';
 
 export const SettingsView: React.FC = () => {
-  const { quotesUpdated, quotesSource, isOffline, refreshRates, theme, toggleTheme } = useAppStore();
+  const { quotesUpdated, quotesSource, isOffline, refreshRates, theme, toggleTheme, manualPricingEnabled, setManualPricingEnabled, manualQuotes, updateManualQuote } = useAppStore();
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
   const [clearDataConfirmText, setClearDataConfirmText] = useState('');
   const [isClearing, setIsClearing] = useState(false);
@@ -92,6 +92,56 @@ export const SettingsView: React.FC = () => {
         </div>
       </Card>
 
+      <Card title={
+        <span className="flex items-center gap-2 text-base font-bold text-gray-900 dark:text-white">
+          <Sparkles className="w-5 h-5 text-amber-500" /> Cotações Manuais (Fallback)
+        </span>
+      } subtitle="Caso as APIs falhem, ative esta opção para injetar manualmente o preço de mercado nas ferramentas do sistema (ex: DCA).">
+        <div className="py-2 space-y-4">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800">
+            <div>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">Forçar Cotações Manuais</p>
+              <p className="text-xs text-gray-500 mt-0.5">O sistema usará os valores abaixo e ignorará completamente as atualizações via API.</p>
+            </div>
+            <button
+              onClick={() => setManualPricingEnabled(!manualPricingEnabled)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                manualPricingEnabled ? 'bg-amber-500' : 'bg-gray-300 dark:bg-gray-700'
+              }`}
+            >
+              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                manualPricingEnabled ? 'translate-x-6' : 'translate-x-1'
+              }`} />
+            </button>
+          </div>
+
+          {manualPricingEnabled && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30">
+              <Input
+                label="Preço do Bitcoin (BTC)"
+                type="number"
+                step="any"
+                value={manualQuotes['BTC'] || ''}
+                onChange={(e) => updateManualQuote('BTC', parseFloat(e.target.value))}
+              />
+              <Input
+                label="Preço do Ethereum (ETH)"
+                type="number"
+                step="any"
+                value={manualQuotes['ETH'] || ''}
+                onChange={(e) => updateManualQuote('ETH', parseFloat(e.target.value))}
+              />
+              <Input
+                label="Preço da Solana (SOL)"
+                type="number"
+                step="any"
+                value={manualQuotes['SOL'] || ''}
+                onChange={(e) => updateManualQuote('SOL', parseFloat(e.target.value))}
+              />
+            </div>
+          )}
+        </div>
+      </Card>
 
       <Card title={
         <span className="flex items-center gap-2 text-base font-bold text-rose-500">
