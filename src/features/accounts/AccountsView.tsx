@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { AccountType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
 import { formatCurrency } from '@/utils/formatters';
+
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
@@ -13,7 +14,7 @@ import { Badge } from '@/components/ui/Badge';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft } from 'lucide-react';
+import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft, SlidersHorizontal } from 'lucide-react';
 
 const accountSchema = z.object({
   name: z.string().min(3, 'O nome da conta deve ter pelo menos 3 caracteres'),
@@ -34,8 +35,17 @@ const swapSchema = z.object({
   toAmount: z.string().min(1, 'Informe o valor recebido'),
 });
 
+const adjustSchema = z.object({
+  initialBalance: z.string().optional(),
+  balBTC: z.string().optional(),
+  balETH: z.string().optional(),
+  balSOL: z.string().optional(),
+  balUSDC: z.string().optional(),
+});
+
 type AccountFormValues = z.infer<typeof accountSchema>;
 type SwapFormValues = z.infer<typeof swapSchema>;
+type AdjustFormValues = z.infer<typeof adjustSchema>;
 
 export const AccountsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
@@ -56,6 +66,10 @@ export const AccountsView: React.FC = () => {
   // Estados para Swap Cripto
   const [isSwapModalOpen, setIsSwapModalOpen] = useState(false);
   const [swapAccountId, setSwapAccountId] = useState<string | null>(null);
+
+  // Estados para Ajuste de Saldo
+  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
+  const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
 
   // Conversor Multimodal Rápido
   const [calcAmount, setCalcAmount] = useState<string>('100');
@@ -79,6 +93,10 @@ export const AccountsView: React.FC = () => {
   const { register: regSwap, handleSubmit: handleSubSwap, reset: resetSwap, formState: { errors: errSwap, isSubmitting: subSwap } } = useForm<SwapFormValues>({
     resolver: zodResolver(swapSchema),
     defaultValues: { fromToken: 'BTC', fromAmount: '', toToken: 'USDC', toAmount: '' }
+  });
+
+  const { register: regAdjust, handleSubmit: handleSubAdjust, reset: resetAdjust, formState: { errors: errAdjust, isSubmitting: subAdjust } } = useForm<AdjustFormValues>({
+    resolver: zodResolver(adjustSchema),
   });
 
   const selectedType = watch('type');
@@ -274,6 +292,86 @@ export const AccountsView: React.FC = () => {
     setIsSwapModalOpen(false);
   };
 
+  const handleOpenAdjust = (account: any) => {
+    setAdjustAccountId(account.id);
+    if (account.type === 'cripto') {
+      resetAdjust({
+        balBTC: account.cryptoBalances?.BTC?.toString() || '0',
+        balETH: account.cryptoBalances?.ETH?.toString() || '0',
+        balSOL: account.cryptoBalances?.SOL?.toString() || '0',
+        balUSDC: account.cryptoBalances?.USDC?.toString() || '0',
+      });
+    } else {
+      resetAdjust({
+        initialBalance: account.initialBalance?.toString() || '0',
+      });
+    }
+    setIsAdjustModalOpen(true);
+  };
+
+  const handleAdjustSubmit = async (data: AdjustFormValues) => {
+    if (!adjustAccountId) return;
+    const acc = accounts.find((a: any) => a.id === adjustAccountId);
+    if (!acc) return;
+
+    if (acc.type === 'cripto') {
+      const btc = parseFloat((data.balBTC || '0').replace(',', '.'));
+      const eth = parseFloat((data.balETH || '0').replace(',', '.'));
+      const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
+      const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
+      
+      const newCryptoBalances = {
+        BTC: isNaN(btc) ? 0 : btc,
+        ETH: isNaN(eth) ? 0 : eth,
+        SOL: isNaN(sol) ? 0 : sol,
+        USDC: isNaN(usdc) ? 0 : usdc,
+      };
+
+      const newUSDC = (newCryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
+                      (newCryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
+                      (newCryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
+                      newCryptoBalances.USDC;
+                      
+      const oldUSDC = acc.initialBalance || 0;
+      const diff = newUSDC - oldUSDC;
+
+      await updateData('accounts', acc.id, { cryptoBalances: newCryptoBalances, initialBalance: newUSDC });
+
+      if (Math.abs(diff) > 0.01) {
+        await addData('transactions', {
+          type: diff > 0 ? 'income' : 'expense',
+          accountId: acc.id,
+          amount: Math.abs(diff),
+          category: 'Ajuste de Saldo',
+          description: 'Ajuste Manual de Saldo Cripto',
+          date: new Date().toISOString().split('T')[0]
+        });
+      }
+
+    } else {
+      const balance = parseFloat((data.initialBalance || '0').replace(',', '.'));
+      const newBalance = isNaN(balance) ? 0 : balance;
+      const oldBalance = acc.initialBalance || 0;
+      const diff = newBalance - oldBalance;
+
+      await updateData('accounts', acc.id, { initialBalance: newBalance });
+
+      if (Math.abs(diff) > 0.01) {
+        await addData('transactions', {
+          type: diff > 0 ? 'income' : 'expense',
+          accountId: acc.id,
+          amount: Math.abs(diff),
+          category: 'Ajuste de Saldo',
+          description: 'Ajuste Manual de Saldo',
+          date: new Date().toISOString().split('T')[0]
+        });
+      }
+    }
+
+    resetAdjust();
+    setIsAdjustModalOpen(false);
+  };
+
   const filteredAccounts = accounts.filter(a => filterType === 'todos' ? true : a.type === filterType);
 
   const getTypeIcon = (type: AccountType) => {
@@ -389,8 +487,9 @@ export const AccountsView: React.FC = () => {
               <Card
                 key={account.id}
                 hoverEffect
-                className="flex flex-col justify-between relative overflow-hidden group border-l-4"
+                className="h-full relative overflow-hidden group border-l-4"
                 style={{ borderLeftColor: account.color || '#3B82F6' }}
+                bodyClassName="flex flex-col h-full"
               >
                 <div>
                   <div className="flex items-start justify-between mb-4">
@@ -475,7 +574,14 @@ export const AccountsView: React.FC = () => {
                 </div>
 
                 {/* Ações da Conta */}
-                <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-gray-200/40 dark:border-gray-800/50 opacity-90 sm:opacity-70 group-hover:opacity-100 transition-opacity">
+                <div className="mt-auto flex items-center justify-end gap-2 pt-4 border-t border-gray-200/40 dark:border-gray-800/50 opacity-90 sm:opacity-70 group-hover:opacity-100 transition-opacity">
+                  <button
+                    onClick={() => handleOpenAdjust(account)}
+                    className="p-1.5 text-amber-500 hover:text-white rounded-lg hover:bg-amber-500 transition-colors flex items-center gap-1 text-xs font-semibold px-2"
+                    title="Ajustar Saldo Manualmente"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Ajustar
+                  </button>
                   {account.type === 'cripto' && (
                     <button
                       onClick={() => handleOpenSwap(account.id!)}
@@ -738,6 +844,42 @@ export const AccountsView: React.FC = () => {
           <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setIsSwapModalOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary" isLoading={subSwap}>Confirmar Swap</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Ajuste de Saldo */}
+      <Modal
+        isOpen={isAdjustModalOpen}
+        onClose={() => setIsAdjustModalOpen(false)}
+        title="Ajuste Manual de Saldo"
+      >
+        <form onSubmit={handleSubAdjust(handleAdjustSubmit)} className="space-y-4">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            Ajuste o saldo desta conta para refletir a realidade. Uma transação de "Ajuste de Saldo" será criada para manter o histórico de fluxo de caixa correto.
+          </p>
+
+          {accounts.find(a => a.id === adjustAccountId)?.type === 'cripto' ? (
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
+              <Input label="Saldo BTC" placeholder="0.00" type="number" step="any" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
+              <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
+              <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
+              <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
+            </div>
+          ) : (
+            <Input
+              label="Novo Saldo Atual"
+              type="number"
+              step="any"
+              placeholder="Ex: 5000.00"
+              {...regAdjust('initialBalance')}
+              error={errAdjust.initialBalance?.message}
+            />
+          )}
+          
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsAdjustModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" isLoading={subAdjust}>Confirmar Ajuste</Button>
           </div>
         </form>
       </Modal>
