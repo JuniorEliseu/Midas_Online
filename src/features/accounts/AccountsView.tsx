@@ -90,7 +90,7 @@ export const AccountsView: React.FC = () => {
     }
   });
 
-  const { register: regSwap, handleSubmit: handleSubSwap, reset: resetSwap, formState: { errors: errSwap, isSubmitting: subSwap } } = useForm<SwapFormValues>({
+  const { register: regSwap, handleSubmit: handleSubSwap, reset: resetSwap, watch: watchSwap, formState: { errors: errSwap, isSubmitting: subSwap } } = useForm<SwapFormValues>({
     resolver: zodResolver(swapSchema),
     defaultValues: { fromToken: 'BTC', fromAmount: '', toToken: 'USDC', toAmount: '' }
   });
@@ -793,17 +793,26 @@ export const AccountsView: React.FC = () => {
         <form onSubmit={handleSubSwap(handleSwapSubmit)} className="space-y-4">
           <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
             <div className="grid grid-cols-2 gap-4 mb-4">
-              <Select
-                label="Moeda Vendida"
-                {...regSwap('fromToken')}
-                options={[
-                  { value: 'BTC', label: 'BTC' },
-                  { value: 'ETH', label: 'ETH' },
-                  { value: 'SOL', label: 'SOL' },
-                  { value: 'USDC', label: 'USDC' },
-                ]}
-                error={errSwap.fromToken?.message}
-              />
+              <div>
+                <Select
+                  label="Moeda Vendida"
+                  {...regSwap('fromToken')}
+                  options={[
+                    { value: 'BTC', label: 'BTC' },
+                    { value: 'ETH', label: 'ETH' },
+                    { value: 'SOL', label: 'SOL' },
+                    { value: 'USDC', label: 'USDC' },
+                  ]}
+                  error={errSwap.fromToken?.message}
+                />
+                {swapAccountId && accounts.find(a => a.id === swapAccountId)?.cryptoBalances && (
+                  <p className="text-[10px] text-gray-500 mt-1 font-medium pl-1">
+                    Disponível: <span className="font-bold text-gray-700 dark:text-gray-300">
+                      {accounts.find(a => a.id === swapAccountId)?.cryptoBalances?.[watchSwap('fromToken')] || 0} {watchSwap('fromToken')}
+                    </span>
+                  </p>
+                )}
+              </div>
               <Input
                 label="Quantidade Vendida"
                 placeholder="Ex: 0.5"
@@ -819,17 +828,26 @@ export const AccountsView: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <Select
-                label="Moeda Comprada (Recebida)"
-                {...regSwap('toToken')}
-                options={[
-                  { value: 'USDC', label: 'USDC' },
-                  { value: 'BTC', label: 'BTC' },
-                  { value: 'ETH', label: 'ETH' },
-                  { value: 'SOL', label: 'SOL' },
-                ]}
-                error={errSwap.toToken?.message}
-              />
+              <div>
+                <Select
+                  label="Moeda Comprada (Recebida)"
+                  {...regSwap('toToken')}
+                  options={[
+                    { value: 'USDC', label: 'USDC' },
+                    { value: 'BTC', label: 'BTC' },
+                    { value: 'ETH', label: 'ETH' },
+                    { value: 'SOL', label: 'SOL' },
+                  ]}
+                  error={errSwap.toToken?.message}
+                />
+                {swapAccountId && accounts.find(a => a.id === swapAccountId)?.cryptoBalances && (
+                  <p className="text-[10px] text-gray-500 mt-1 font-medium pl-1">
+                    Disponível: <span className="font-bold text-gray-700 dark:text-gray-300">
+                      {accounts.find(a => a.id === swapAccountId)?.cryptoBalances?.[watchSwap('toToken')] || 0} {watchSwap('toToken')}
+                    </span>
+                  </p>
+                )}
+              </div>
               <Input
                 label="Quantidade Recebida"
                 placeholder="Ex: 35000"
