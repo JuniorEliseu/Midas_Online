@@ -30,15 +30,8 @@ export const DCAView: React.FC = () => {
   
   // Filtrar regiões do ativo atual
   const activeRegions = dcaRegions.filter(r => r.asset === activeAsset).sort((a, b) => b.minPrice - a.minPrice);
-  const effectiveQuotes = { ...quotes };
-  if (manualPricingEnabled) {
-    const usdcRate = quotes['USDC'] || 1;
-    ['BTC', 'ETH', 'SOL'].forEach(asset => {
-      if (manualQuotes[asset]) effectiveQuotes[asset] = manualQuotes[asset] * usdcRate;
-    });
-  }
-  const usdcRate = effectiveQuotes['USDC'] || 1;
-  const livePrice = (effectiveQuotes[activeAsset] || 0) / usdcRate;
+  const usdcRate = quotes['USDC'] || 1;
+  const livePrice = (quotes[activeAsset] || 0) / usdcRate;
   
   // Região engatilhada atual
   const triggeredRegion = activeRegions.find(r => livePrice >= r.minPrice && livePrice <= r.maxPrice);
@@ -194,7 +187,7 @@ export const DCAView: React.FC = () => {
       }
     });
 
-    const assetLivePrice = (effectiveQuotes[asset] || 0) / usdcRate;
+    const assetLivePrice = (quotes[asset] || 0) / usdcRate;
     const uPnl = (nAmount * assetLivePrice) - tCost;
     
     globalRealizedPnl += rPnl;
@@ -274,7 +267,7 @@ export const DCAView: React.FC = () => {
       {/* Gráfico de Evolução P&L */}
       <DCAPnlChart 
         operations={dcaOperations} 
-        effectiveQuotes={effectiveQuotes} 
+        effectiveQuotes={quotes} 
         usdcRate={usdcRate} 
       />
 
@@ -431,7 +424,7 @@ export const DCAView: React.FC = () => {
                     if (asset === 'USDC' || asset === 'USDT' || asset === 'USD') {
                       accountTotalUSD += amt;
                     } else {
-                      accountTotalUSD += amt * ((effectiveQuotes[asset] || 0) / usdcRate);
+                      accountTotalUSD += amt * ((quotes[asset] || 0) / usdcRate);
                     }
                   });
 

@@ -10,6 +10,7 @@ interface AppState {
   baseCurrency: BaseCurrency;
   privacyMode: boolean;
   activeTab: ActiveTab;
+  liveQuotes: Record<string, number>;
   quotes: Record<string, number>;
   quotesChange24h: Record<string, number>;
   quotesUpdated: number;
@@ -34,12 +35,25 @@ interface AppState {
   updateManualQuote: (asset: string, price: number) => void;
 }
 
+const initialLiveQuotes = { BRL: 1, USD: 5.50, USDC: 5.50, EUR: 6.05, BTC: 345000, ETH: 17875, SOL: 825 };
+const initialManualEnabled = localStorage.getItem('midas_manual_pricing') === 'true';
+const initialManualQuotes = JSON.parse(localStorage.getItem('midas_manual_quotes') || '{"BTC":60000,"ETH":2500,"SOL":140,"USD":5.50,"USDC":5.50}');
+
+const initialEffectiveQuotes = { ...initialLiveQuotes };
+if (initialManualEnabled) {
+  const usdcRate = initialLiveQuotes['USDC'] || 1;
+  ['BTC', 'ETH', 'SOL'].forEach(asset => {
+    if (initialManualQuotes[asset]) initialEffectiveQuotes[asset] = initialManualQuotes[asset] * usdcRate;
+  });
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   theme: 'dark',
   baseCurrency: (localStorage.getItem('midas_base_currency') as BaseCurrency) || 'BRL',
   privacyMode: localStorage.getItem('midas_privacy') === 'true',
   activeTab: 'dashboard',
-  quotes: { BRL: 1, USD: 5.50, USDC: 5.50, EUR: 6.05, BTC: 345000, ETH: 17875, SOL: 825 },
+  liveQuotes: initialLiveQuotes,
+  quotes: initialEffectiveQuotes,
   quotesChange24h: { BRL: 0, USD: 0.25, USDC: 0.05, EUR: -0.15, BTC: 3.45, ETH: 2.15, SOL: 6.80 },
   quotesUpdated: Date.now(),
   isOffline: !navigator.onLine,
@@ -47,8 +61,8 @@ export const useAppStore = create<AppState>((set, get) => ({
   isRefreshingRates: false,
   activeHouseholdId: null,
 
-  manualPricingEnabled: localStorage.getItem('midas_manual_pricing') === 'true',
-  manualQuotes: JSON.parse(localStorage.getItem('midas_manual_quotes') || '{"BTC":60000,"ETH":2500,"SOL":140,"USD":5.50,"USDC":5.50}'),
+  manualPricingEnabled: initialManualEnabled,
+  manualQuotes: initialManualQuotes,
 
   toggleTheme: () => {
     const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
@@ -92,8 +106,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isRefreshingRates: true });
     try {
       const res = await fetchLiveRates();
+      const st = get();
+      const newLiveQuotes = res.rates;
+      const effective = { ...newLiveQuotes };
+      if (st.manualPricingEnabled) {
+        const usdcRate = newLiveQuotes['USDC'] || 1;
+        ['BTC', 'ETH', 'SOL'].forEach(asset => {
+          if (st.manualQuotes[asset]) effective[asset] = st.manualQuotes[asset] * usdcRate;
+        });
+      }
+      
       set({
-        quotes: res.rates,
+        liveQuotes: newLiveQuotes,
+        quotes: effective,
         quotesChange24h: res.change24h,
         quotesUpdated: res.timestamp,
         isOffline: res.isOffline,
@@ -110,13 +135,32 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   setManualPricingEnabled: (enabled: boolean) => {
     localStorage.setItem('midas_manual_pricing', enabled ? 'true' : 'false');
-    set({ manualPricingEnabled: enabled });
+    const st = get();
+    const effective = { ...st.liveQuotes };
+    if (enabled) {
+      const usdcRate = st.liveQuotes['USDC'] || 1;
+      ['BTC', 'ETH', 'SOL'].forEach(asset => {
+        if (st.manualQuotes[asset]) effective[asset] = st.manualQuotes[asset] * usdcRate;
+      });
+    }
+    set({ manualPricingEnabled: enabled, quotes: effective });
   },
 
   updateManualQuote: (asset: string, price: number) => {
     const current = get().manualQuotes;
     const next = { ...current, [asset]: price };
     localStorage.setItem('midas_manual_quotes', JSON.stringify(next));
-    set({ manualQuotes: next });
+    
+    const st = get();
+    const effective = { ...st.liveQuotes };
+    if (st.manualPricingEnabled) {
+      const usdcRate = st.liveQuotes['USDC'] || 1;
+      ['BTC', 'ETH', 'SOL'].forEach(a => {
+        const val = a === asset ? price : next[a];
+        if (val) effective[a] = val * usdcRate;
+      });
+    }
+    
+    set({ manualQuotes: next, quotes: effective });
   }
 }));

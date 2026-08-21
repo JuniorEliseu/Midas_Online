@@ -49,14 +49,7 @@ type SwapFormValues = z.infer<typeof swapSchema>;
 type AdjustFormValues = z.infer<typeof adjustSchema>;
 
 export const AccountsView: React.FC = () => {
-  const { baseCurrency, quotes, manualPricingEnabled, manualQuotes, privacyMode } = useAppStore();
-  const effectiveQuotes = { ...quotes };
-  if (manualPricingEnabled) {
-    const usdcRate = quotes['USDC'] || 1;
-    ['BTC', 'ETH', 'SOL'].forEach(asset => {
-      if (manualQuotes[asset]) effectiveQuotes[asset] = manualQuotes[asset] * usdcRate;
-    });
-  }
+  const { baseCurrency, quotes, privacyMode } = useAppStore();
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
   const { data: goalsData } = useFirestoreCollection<any>('goals');
   const accounts = accountsData || [];
@@ -129,9 +122,9 @@ export const AccountsView: React.FC = () => {
       };
       
       // Calculate total USDC equivalent for initialBalance fallback
-      parsedBalance = (cryptoBalances.BTC * (effectiveQuotes.BTC / effectiveQuotes.USDC)) +
-                      (cryptoBalances.ETH * (effectiveQuotes.ETH / effectiveQuotes.USDC)) +
-                      (cryptoBalances.SOL * (effectiveQuotes.SOL / effectiveQuotes.USDC)) +
+      parsedBalance = (cryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
+                      (cryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
+                      (cryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
                       cryptoBalances.USDC;
       
       data.currency = 'USDC'; // Cripto master currency
@@ -463,13 +456,13 @@ export const AccountsView: React.FC = () => {
           {filteredAccounts.map((account) => {
             let convertedVal = 0;
             if (account.type === 'cripto' && account.cryptoBalances) {
-              const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, effectiveQuotes);
-              const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, effectiveQuotes);
-              const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, effectiveQuotes);
-              const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, effectiveQuotes);
+              const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
+              const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
+              const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
+              const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
               convertedVal = btcVal + ethVal + solVal + usdcVal;
             } else {
-              convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, effectiveQuotes);
+              convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
             }
             const isDifferentCurr = account.currency !== baseCurrency && account.type !== 'cripto';
 
@@ -480,19 +473,19 @@ export const AccountsView: React.FC = () => {
                 if (alloc) {
                   // A alocação foi guardada na moeda da caixinha (goal.currency).
                   // Precisamos converter de volta para a moeda da conta.
-                  return sum + convertCurrency(alloc.amount, goal.currency, account.currency, effectiveQuotes);
+                  return sum + convertCurrency(alloc.amount, goal.currency, account.currency, quotes);
                 }
               } else if (goal.accountId === account.id) {
-                return sum + convertCurrency(goal.currentAmount, goal.currency, account.currency, effectiveQuotes);
+                return sum + convertCurrency(goal.currentAmount, goal.currency, account.currency, quotes);
               }
               return sum;
             }, 0);
 
             let displayBalanceNative = account.initialBalance;
             if (account.type === 'cripto' && account.cryptoBalances) {
-              const btcUSDC = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', 'USDC', effectiveQuotes);
-              const ethUSDC = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', 'USDC', effectiveQuotes);
-              const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', effectiveQuotes);
+              const btcUSDC = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', 'USDC', quotes);
+              const ethUSDC = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', 'USDC', quotes);
+              const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', quotes);
               const usdcUSDC = account.cryptoBalances.USDC || 0;
               displayBalanceNative = btcUSDC + ethUSDC + solUSDC + usdcUSDC;
             }
