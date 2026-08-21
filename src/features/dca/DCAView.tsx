@@ -435,7 +435,12 @@ export const DCAView: React.FC = () => {
                     }
                   });
 
-                  return (
+                  return { acc, cryptoBals, balancesList, accountTotalUSD, currentPercentage, alertElement, hasAlert: !!alertElement };
+                }).sort((a, b) => {
+                  if (a.hasAlert && !b.hasAlert) return -1;
+                  if (!a.hasAlert && b.hasAlert) return 1;
+                  return 0;
+                }).map(({ acc, cryptoBals, balancesList, accountTotalUSD, currentPercentage, alertElement }) => (
                     <li key={acc.id} className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-700">
                       <div className="flex items-center justify-between mb-2">
                         <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{acc.name}</span>
@@ -498,8 +503,8 @@ export const DCAView: React.FC = () => {
                       </div>
 
                     </li>
-                  )
-                })}
+                  ))
+                }
               </ul>
             )}
           </div>
