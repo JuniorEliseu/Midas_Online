@@ -14,6 +14,7 @@ export interface Account {
   color: string;
   icon?: string;
   dcaEnabled?: boolean; // Habilita a conta no módulo de DCA
+  dcaNotes?: { id: string, text: string, date: string }[]; // Notas do DCA associadas à conta
   updatedAt: string;
 }
 

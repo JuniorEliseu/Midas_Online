@@ -23,6 +23,7 @@ export const DCAView: React.FC = () => {
   const [selectedRegionForOperation, setSelectedRegionForOperation] = useState<DCARegion | null>(null);
   const [regionToEdit, setRegionToEdit] = useState<DCARegion | null>(null);
   const [operationSuggestion, setOperationSuggestion] = useState<{accountId: string, amount: number, actionType: string} | null>(null);
+  const [newNotes, setNewNotes] = useState<Record<string, string>>({});
 
   // Filtrar contas que têm DCA habilitado e possuem saldo de cripto
   const dcaAccounts = accounts.filter(a => a.dcaEnabled && a.type === 'cripto');
@@ -126,6 +127,25 @@ export const DCAView: React.FC = () => {
       for (const op of activeAssetOps) {
         if (op.id) await deleteData('dcaOperations', op.id);
       }
+    }
+  };
+
+  const handleAddNote = async (accountId: string) => {
+    const text = newNotes[accountId]?.trim();
+    if (!text) return;
+    const acc = accounts.find(a => a.id === accountId);
+    if (acc) {
+      const updatedNotes = [...(acc.dcaNotes || []), { id: Date.now().toString(), text, date: new Date().toISOString() }];
+      await updateData('accounts', accountId, { dcaNotes: updatedNotes });
+      setNewNotes(prev => ({ ...prev, [accountId]: '' }));
+    }
+  };
+
+  const handleDeleteNote = async (accountId: string, noteId: string) => {
+    const acc = accounts.find(a => a.id === accountId);
+    if (acc && acc.dcaNotes) {
+      const updatedNotes = acc.dcaNotes.filter((n: any) => n.id !== noteId);
+      await updateData('accounts', accountId, { dcaNotes: updatedNotes });
     }
   };
 
@@ -441,6 +461,42 @@ export const DCAView: React.FC = () => {
                       )}
 
                       {alertElement}
+
+                      {/* Sistema de Notas DCA */}
+                      <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700">
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Notas de Estratégia</p>
+                        </div>
+                        {acc.dcaNotes && acc.dcaNotes.length > 0 && (
+                          <div className="space-y-1.5 mb-2">
+                            {acc.dcaNotes.map((note: any) => (
+                              <div key={note.id} className="flex justify-between items-start group p-1.5 bg-fuchsia-50 dark:bg-fuchsia-900/20 border border-fuchsia-200 dark:border-fuchsia-800/30 rounded">
+                                <p className="text-xs font-medium text-fuchsia-800 dark:text-fuchsia-200 flex-1 leading-snug">{note.text}</p>
+                                <button
+                                  onClick={() => handleDeleteNote(acc.id!, note.id)}
+                                  className="opacity-0 group-hover:opacity-100 transition-opacity ml-2 text-fuchsia-400 hover:text-fuchsia-600 dark:hover:text-fuchsia-400"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            placeholder="Nova nota (ex: Vender 50% em 90k)..."
+                            className="flex-1 text-xs px-2 py-1.5 rounded bg-white dark:bg-dark-card border border-gray-200 dark:border-gray-700 focus:outline-none focus:border-indigo-500 text-gray-900 dark:text-gray-100"
+                            value={newNotes[acc.id!] || ''}
+                            onChange={(e) => setNewNotes(prev => ({ ...prev, [acc.id!]: e.target.value }))}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddNote(acc.id!)}
+                          />
+                          <Button size="sm" variant="secondary" className="px-2" onClick={() => handleAddNote(acc.id!)}>
+                            <Plus className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      </div>
+
                     </li>
                   )
                 })}
