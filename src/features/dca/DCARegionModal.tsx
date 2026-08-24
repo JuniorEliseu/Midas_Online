@@ -73,7 +73,7 @@ export const DCARegionModal: React.FC<DCARegionModalProps> = ({ isOpen, onClose,
               { value: 'BTC', label: 'BTC - Bitcoin' },
               { value: 'ETH', label: 'ETH - Ethereum' },
               { value: 'SOL', label: 'SOL - Solana' },
-              ...customCryptos.map(c => ({ value: c.symbol, label: `${c.symbol} - ${c.name}` }))
+              ...customCryptos.filter(c => !['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol)).map(c => ({ value: c.symbol, label: `${c.symbol} - ${c.name}` }))
             ]}
             error={errors.asset?.message}
           />
