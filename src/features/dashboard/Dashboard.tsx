@@ -29,6 +29,7 @@ export const Dashboard: React.FC = () => {
 
   // 1. Cálculos Patrimoniais Consolidados
   const { totalNetWorth, accountsTotal, investmentsTotal, defiTotal, goalsTotal, goalsTotCrypto, goalsTotNonCrypto, changeEst24h } = useMemo(() => {
+    const native = ['BTC', 'ETH', 'SOL', 'USDC'];
     let accTotal = 0;
     let cryptoAccountsTotal = 0;
     accounts.forEach(acc => {
@@ -63,7 +64,6 @@ export const Dashboard: React.FC = () => {
     });
 
     let defiTot = cryptoAccountsTotal;
-    const native = ['BTC', 'ETH', 'SOL', 'USDC'];
     defiPools.forEach(pool => {
 
       // DeFi pools são valorizados primariamente em USD
