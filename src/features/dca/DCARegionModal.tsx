@@ -6,6 +6,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Input, Select } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import type { DCARegion } from '@/types';
+import { useAppStore } from '@/store/useAppStore';
 
 const regionSchema = z.object({
   asset: z.string().min(1, 'Selecione o ativo'),
@@ -25,6 +26,7 @@ interface DCARegionModalProps {
 }
 
 export const DCARegionModal: React.FC<DCARegionModalProps> = ({ isOpen, onClose, onSubmit, defaultAsset = 'BTC', regionToEdit }) => {
+  const { customCryptos } = useAppStore();
   const { register, handleSubmit, formState: { errors, isSubmitting }, watch, reset } = useForm<RegionFormValues>({
     resolver: zodResolver(regionSchema),
     defaultValues: {
@@ -71,6 +73,7 @@ export const DCARegionModal: React.FC<DCARegionModalProps> = ({ isOpen, onClose,
               { value: 'BTC', label: 'BTC - Bitcoin' },
               { value: 'ETH', label: 'ETH - Ethereum' },
               { value: 'SOL', label: 'SOL - Solana' },
+              ...customCryptos.map(c => ({ value: c.symbol, label: `${c.symbol} - ${c.name}` }))
             ]}
             error={errors.asset?.message}
           />

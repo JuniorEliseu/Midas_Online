@@ -12,6 +12,7 @@ import { FixedExpensesView } from '@/features/fixedExpenses/FixedExpensesView';
 import { CategoriesView } from '@/features/categories/CategoriesView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { FamilyView } from '@/features/settings/FamilyView';
+import { CustomCryptosView } from '@/features/customCryptos/CustomCryptosView';
 import { DCAView } from '@/features/dca/DCAView';
 import { Loader2 } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
@@ -61,6 +62,8 @@ export function App() {
         return <CategoriesView />;
       case 'settings':
         return <SettingsView />;
+      case 'custom_cryptos':
+        return <CustomCryptosView />;
       case 'family':
         return <FamilyView />;
       case 'dca':

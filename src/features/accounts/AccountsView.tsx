@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { addData, updateData, deleteData } from '@/services/db';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
-import type { Account, AccountType, Currency } from '@/types';
+import type { Account, AccountType, Transaction, Currency, DCARegion, CustomCrypto } from '@/types';
 import { convertCurrency } from '@/services/api';
 import { formatCurrency } from '@/utils/formatters';
 
@@ -26,13 +26,14 @@ const accountSchema = z.object({
   balETH: z.string().optional(),
   balSOL: z.string().optional(),
   balUSDC: z.string().optional(),
+  customBalances: z.record(z.string(), z.string()).optional(),
   dcaEnabled: z.boolean().optional(),
 });
 
 const swapSchema = z.object({
-  fromToken: z.enum(['BTC', 'ETH', 'SOL', 'USDC']),
+  fromToken: z.string(),
   fromAmount: z.string().min(1, 'Informe o valor vendido'),
-  toToken: z.enum(['BTC', 'ETH', 'SOL', 'USDC']),
+  toToken: z.string(),
   toAmount: z.string().min(1, 'Informe o valor recebido'),
 });
 
@@ -42,6 +43,7 @@ const adjustSchema = z.object({
   balETH: z.string().optional(),
   balSOL: z.string().optional(),
   balUSDC: z.string().optional(),
+  customBalances: z.record(z.string(), z.string()).optional(),
 });
 
 type AccountFormValues = z.infer<typeof accountSchema>;
@@ -49,7 +51,7 @@ type SwapFormValues = z.infer<typeof swapSchema>;
 type AdjustFormValues = z.infer<typeof adjustSchema>;
 
 export const AccountsView: React.FC = () => {
-  const { baseCurrency, quotes, privacyMode } = useAppStore();
+  const { baseCurrency, quotes, privacyMode, customCryptos } = useAppStore();
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
   const { data: goalsData } = useFirestoreCollection<any>('goals');
   const accounts = accountsData || [];
@@ -88,6 +90,7 @@ export const AccountsView: React.FC = () => {
       balETH: '0',
       balSOL: '0',
       balUSDC: '0',
+      customBalances: {},
       dcaEnabled: false,
     }
   });
@@ -120,12 +123,27 @@ export const AccountsView: React.FC = () => {
         SOL: isNaN(sol) ? 0 : sol,
         USDC: isNaN(usdc) ? 0 : usdc,
       };
+
+      if (data.customBalances) {
+        Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
+          const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
+          if (!isNaN(val)) cryptoBalances![symbol] = val;
+        });
+      }
       
       // Calculate total USDC equivalent for initialBalance fallback
       parsedBalance = (cryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
                       (cryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
                       (cryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
                       cryptoBalances.USDC;
+      
+      if (data.customBalances) {
+        Object.keys(data.customBalances).forEach(symbol => {
+          if (quotes[symbol] && quotes.USDC) {
+             parsedBalance += (cryptoBalances![symbol] || 0) * (quotes[symbol] / quotes.USDC);
+          }
+        });
+      }
       
       data.currency = 'USDC'; // Cripto master currency
     } else {
@@ -278,10 +296,16 @@ export const AccountsView: React.FC = () => {
     newB[data.fromToken] = (newB[data.fromToken] || 0) - fromAmt;
     newB[data.toToken] = (newB[data.toToken] || 0) + toAmt;
 
-    const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
-                    (newB.ETH * (quotes.ETH / quotes.USDC)) +
-                    (newB.SOL * (quotes.SOL / quotes.USDC)) +
-                    newB.USDC;
+    let newUSDC = (newB.BTC || 0) * (quotes.BTC / quotes.USDC) +
+                  (newB.ETH || 0) * (quotes.ETH / quotes.USDC) +
+                  (newB.SOL || 0) * (quotes.SOL / quotes.USDC) +
+                  (newB.USDC || 0);
+
+    customCryptos.forEach(c => {
+      if (newB[c.symbol] && quotes[c.symbol]) {
+        newUSDC += newB[c.symbol] * (quotes[c.symbol] / quotes.USDC);
+      }
+    });
 
     await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
 
@@ -305,11 +329,17 @@ export const AccountsView: React.FC = () => {
   const handleOpenAdjust = (account: any) => {
     setAdjustAccountId(account.id);
     if (account.type === 'cripto') {
+      const initCustom: Record<string, string> = {};
+      customCryptos.forEach(c => {
+        initCustom[c.symbol] = account.cryptoBalances?.[c.symbol]?.toString() || '0';
+      });
+
       resetAdjust({
         balBTC: account.cryptoBalances?.BTC?.toString() || '0',
         balETH: account.cryptoBalances?.ETH?.toString() || '0',
         balSOL: account.cryptoBalances?.SOL?.toString() || '0',
         balUSDC: account.cryptoBalances?.USDC?.toString() || '0',
+        customBalances: initCustom,
       });
     } else {
       resetAdjust({
@@ -330,17 +360,30 @@ export const AccountsView: React.FC = () => {
       const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
       const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
       
-      const newCryptoBalances = {
+      const newCryptoBalances: Record<string, number> = {
         BTC: isNaN(btc) ? 0 : btc,
         ETH: isNaN(eth) ? 0 : eth,
         SOL: isNaN(sol) ? 0 : sol,
         USDC: isNaN(usdc) ? 0 : usdc,
       };
 
-      const newUSDC = (newCryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
+      if (data.customBalances) {
+        Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
+          const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
+          if (!isNaN(val)) newCryptoBalances[symbol] = val;
+        });
+      }
+
+      let newUSDC = (newCryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
                       (newCryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
                       (newCryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
                       newCryptoBalances.USDC;
+
+      customCryptos.forEach(c => {
+        if (newCryptoBalances[c.symbol] && quotes[c.symbol]) {
+          newUSDC += newCryptoBalances[c.symbol] * (quotes[c.symbol] / quotes.USDC);
+        }
+      });
                       
       const oldUSDC = acc.initialBalance || 0;
       const diff = newUSDC - oldUSDC;
@@ -461,6 +504,12 @@ export const AccountsView: React.FC = () => {
               const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
               const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
               convertedVal = btcVal + ethVal + solVal + usdcVal;
+
+              customCryptos.forEach(c => {
+                if (account.cryptoBalances?.[c.symbol]) {
+                  convertedVal += convertCurrency(account.cryptoBalances[c.symbol], c.symbol as Currency, baseCurrency, quotes);
+                }
+              });
             } else {
               convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
             }
@@ -488,6 +537,12 @@ export const AccountsView: React.FC = () => {
               const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', quotes);
               const usdcUSDC = account.cryptoBalances.USDC || 0;
               displayBalanceNative = btcUSDC + ethUSDC + solUSDC + usdcUSDC;
+              
+              customCryptos.forEach(c => {
+                if (account.cryptoBalances?.[c.symbol]) {
+                  displayBalanceNative += convertCurrency(account.cryptoBalances[c.symbol], c.symbol as Currency, 'USDC', quotes);
+                }
+              });
             }
 
             const freeBalanceNative = Math.max(0, displayBalanceNative - totalDelegatedNative);
@@ -554,23 +609,41 @@ export const AccountsView: React.FC = () => {
                       </div>
 
                       {account.type === 'cripto' && account.cryptoBalances && (
-                        <div className="w-full mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 grid grid-cols-4 gap-1 text-center">
-                          <div>
-                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">BTC</p>
-                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.BTC || 0).toFixed(4)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">ETH</p>
-                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.ETH || 0).toFixed(4)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">SOL</p>
-                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.SOL || 0).toFixed(2)}</p>
-                          </div>
-                          <div>
-                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">USDC</p>
-                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.USDC || 0).toFixed(2)}</p>
-                          </div>
+                        <div className="w-full mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 grid grid-cols-4 gap-2 text-center">
+                          {(() => {
+                            const native = ['BTC', 'ETH', 'SOL', 'USDC'];
+                            const customTokens = customCryptos.filter(c => !native.includes(c.symbol)).map(c => c.symbol);
+                            const allSymbols = [...native, ...customTokens];
+
+                            return allSymbols.map((symbol, idx) => {
+                              const cst = customCryptos.find(c => c.symbol === symbol);
+                              const bal = account.cryptoBalances ? ((account.cryptoBalances as any)[symbol] || 0) : 0;
+                              const isUSDC = symbol === 'USDC';
+                              const decimals = isUSDC || symbol === 'SOL' ? 2 : 4;
+                              
+                              return (
+                                <React.Fragment key={symbol}>
+                                  <div>
+                                    <div className="flex justify-center items-center gap-1 mb-0.5">
+                                      {cst?.svgIcon ? (
+                                        cst.svgIcon.startsWith('data:image') ? (
+                                          <img src={cst.svgIcon} alt={symbol} className="w-3 h-3 object-contain" />
+                                        ) : (
+                                          <div className="w-3 h-3 flex items-center justify-center [&>svg]:w-full [&>svg]:h-full" dangerouslySetInnerHTML={{ __html: cst.svgIcon }} />
+                                        )
+                                      ) : null}
+                                      <p className="text-[9px] text-gray-400 font-bold">{symbol}</p>
+                                    </div>
+                                    <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : bal.toFixed(decimals)}</p>
+                                  </div>
+                                  
+                                  {(idx + 1) % 4 === 0 && idx !== allSymbols.length - 1 && (
+                                    <div className="col-span-4 h-[1px] bg-gray-100 dark:bg-gray-800 my-1 w-full" />
+                                  )}
+                                </React.Fragment>
+                              );
+                            });
+                          })()}
                         </div>
                       )}
                     </div>
@@ -669,19 +742,20 @@ export const AccountsView: React.FC = () => {
                 { value: 'BTC', label: 'BTC - Bitcoin' },
                 { value: 'ETH', label: 'ETH - Ethereum' },
                 { value: 'SOL', label: 'SOL - Solana' },
+                ...customCryptos.map(c => ({ value: c.symbol, label: `${c.symbol} - ${c.name}` }))
               ]}
             />
           </div>
 
           <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {['BRL', 'USD', 'EUR', 'BTC', 'ETH', 'SOL', 'USDC'].filter(c => c !== calcFrom).map((targetCurr) => {
+            {['BRL', 'USD', 'EUR', 'BTC', 'ETH', 'SOL', 'USDC', ...customCryptos.map(c => c.symbol)].filter(c => c !== calcFrom).map((targetCurr) => {
               const valNum = parseFloat(calcAmount || '0');
-              const res = convertCurrency(valNum, calcFrom, targetCurr, quotes);
+              const res = convertCurrency(valNum, calcFrom as Currency, targetCurr as Currency, quotes);
               return (
                 <div key={targetCurr} className="p-3.5 rounded-xl bg-white/70 dark:bg-dark-card border border-gray-200 dark:border-dark-border shadow-sm flex flex-col justify-between">
                   <span className="text-xs font-bold text-gray-500 dark:text-gray-400">Em {targetCurr}:</span>
                   <span className="text-base font-extrabold text-gray-900 dark:text-white font-mono mt-1">
-                    {targetCurr === 'BTC' || targetCurr === 'ETH' || targetCurr === 'SOL'
+                    {['BTC', 'ETH', 'SOL', ...customCryptos.map(c => c.symbol)].includes(targetCurr)
                       ? res.toFixed(6)
                       : res.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
@@ -739,6 +813,9 @@ export const AccountsView: React.FC = () => {
               <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...register('balETH')} />
               <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...register('balSOL')} />
               <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...register('balUSDC')} />
+              {customCryptos.map(c => (
+                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="number" step="any" {...register(`customBalances.${c.symbol}`)} />
+              ))}
             </div>
           ) : (
             <Input
@@ -841,6 +918,7 @@ export const AccountsView: React.FC = () => {
                     { value: 'ETH', label: 'ETH' },
                     { value: 'SOL', label: 'SOL' },
                     { value: 'USDC', label: 'USDC' },
+                    ...customCryptos.map(c => ({ value: c.symbol, label: c.symbol }))
                   ]}
                   error={errSwap.fromToken?.message}
                 />
@@ -876,6 +954,7 @@ export const AccountsView: React.FC = () => {
                     { value: 'BTC', label: 'BTC' },
                     { value: 'ETH', label: 'ETH' },
                     { value: 'SOL', label: 'SOL' },
+                    ...customCryptos.map(c => ({ value: c.symbol, label: c.symbol }))
                   ]}
                   error={errSwap.toToken?.message}
                 />
@@ -922,6 +1001,9 @@ export const AccountsView: React.FC = () => {
               <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
               <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
               <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
+              {customCryptos.map(c => (
+                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="number" step="any" {...regAdjust(`customBalances.${c.symbol}`)} />
+              ))}
             </div>
           ) : (
             <Input

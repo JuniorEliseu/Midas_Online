@@ -16,7 +16,7 @@ export const DCAView: React.FC = () => {
   const { data: accounts = [] } = useFirestoreCollection<Account>('accounts');
   const { data: dcaRegions = [] } = useFirestoreCollection<DCARegion>('dcaRegions');
   const { data: dcaOperations = [] } = useFirestoreCollection<DCAOperation>('dcaOperations');
-  const { quotes, manualPricingEnabled, manualQuotes } = useAppStore();
+  const { quotes, manualPricingEnabled, manualQuotes, customCryptos } = useAppStore();
 
   const [activeAsset, setActiveAsset] = useState<string>('BTC');
   const [isRegionModalOpen, setIsRegionModalOpen] = useState(false);
@@ -168,7 +168,7 @@ export const DCAView: React.FC = () => {
   let globalUnrealizedPnl = 0;
   let globalOpsCount = 0;
 
-  ['BTC', 'ETH', 'SOL'].forEach(asset => {
+  ['BTC', 'ETH', 'SOL', ...customCryptos.map(c => c.symbol)].forEach(asset => {
     const assetOps = dcaOperations.filter(op => op.asset === asset).sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
     globalOpsCount += assetOps.length;
     let nAmount = 0;
@@ -275,7 +275,7 @@ export const DCAView: React.FC = () => {
         {/* Painel Esquerdo: Lista de Regiões */}
         <div className="lg:w-2/3 space-y-4">
           <div className="flex gap-2 mb-4 border-b border-gray-200 dark:border-dark-border pb-2">
-            {['BTC', 'ETH', 'SOL'].map((asset) => (
+            {['BTC', 'ETH', 'SOL', ...customCryptos.map(c => c.symbol)].map((asset) => (
               <button
                 key={asset}
                 onClick={() => setActiveAsset(asset)}
@@ -367,7 +367,7 @@ export const DCAView: React.FC = () => {
               <ul className="space-y-3 mt-2">
                 {dcaAccounts.map(acc => {
                   const cryptoBals = acc.cryptoBalances || {};
-                  const nonStableAssets = ['BTC', 'ETH', 'SOL'].filter(a => (cryptoBals[a] || 0) > 0);
+                  const nonStableAssets = ['BTC', 'ETH', 'SOL', ...customCryptos.map(c => c.symbol)].filter(a => (cryptoBals[a] || 0) > 0);
                   const numNonStable = Math.max(1, nonStableAssets.length);
                   const allocatedUSDC = (cryptoBals['USDC'] || 0) / numNonStable;
                   

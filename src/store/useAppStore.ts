@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import type { BaseCurrency } from '@/types';
+import type { BaseCurrency, CustomCrypto } from '@/types';
 import { fetchLiveRates } from '@/services/api';
 
-export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories' | 'dca';
+export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories' | 'dca' | 'custom_cryptos';
 export type ThemeMode = 'dark' | 'light';
 
 interface AppState {
@@ -23,6 +23,12 @@ interface AppState {
   manualPricingEnabled: boolean;
   manualQuotes: Record<string, number>;
 
+  // Custom Cryptos
+  customCryptos: CustomCrypto[];
+  addCustomCrypto: (crypto: CustomCrypto) => void;
+  removeCustomCrypto: (id: string) => void;
+  updateCustomCrypto: (crypto: CustomCrypto) => void;
+
   // Actions
   toggleTheme: () => void;
   setBaseCurrency: (currency: BaseCurrency) => void;
@@ -38,14 +44,19 @@ interface AppState {
 const initialLiveQuotes = { BRL: 1, USD: 5.50, USDC: 5.50, EUR: 6.05, BTC: 345000, ETH: 17875, SOL: 825 };
 const initialManualEnabled = localStorage.getItem('midas_manual_pricing') === 'true';
 const initialManualQuotes = JSON.parse(localStorage.getItem('midas_manual_quotes') || '{"BTC":60000,"ETH":2500,"SOL":140,"USD":5.50,"USDC":5.50}');
+const initialCustomCryptos: CustomCrypto[] = JSON.parse(localStorage.getItem('midas_custom_cryptos') || '[]');
 
-const initialEffectiveQuotes = { ...initialLiveQuotes };
+const initialEffectiveQuotes: Record<string, number> = { ...initialLiveQuotes };
+const usdcRateInitial = initialLiveQuotes['USDC'] || 1;
+
 if (initialManualEnabled) {
-  const usdcRate = initialLiveQuotes['USDC'] || 1;
   ['BTC', 'ETH', 'SOL'].forEach(asset => {
-    if (initialManualQuotes[asset]) initialEffectiveQuotes[asset] = initialManualQuotes[asset] * usdcRate;
+    if (initialManualQuotes[asset]) initialEffectiveQuotes[asset] = initialManualQuotes[asset] * usdcRateInitial;
   });
 }
+initialCustomCryptos.forEach(c => {
+  if (initialManualQuotes[c.symbol]) initialEffectiveQuotes[c.symbol] = initialManualQuotes[c.symbol] * usdcRateInitial;
+});
 
 export const useAppStore = create<AppState>((set, get) => ({
   theme: 'dark',
@@ -63,6 +74,25 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   manualPricingEnabled: initialManualEnabled,
   manualQuotes: initialManualQuotes,
+  customCryptos: initialCustomCryptos,
+
+  addCustomCrypto: (crypto) => {
+    const next = [...get().customCryptos, crypto];
+    localStorage.setItem('midas_custom_cryptos', JSON.stringify(next));
+    set({ customCryptos: next });
+  },
+
+  removeCustomCrypto: (id) => {
+    const next = get().customCryptos.filter(c => c.id !== id);
+    localStorage.setItem('midas_custom_cryptos', JSON.stringify(next));
+    set({ customCryptos: next });
+  },
+
+  updateCustomCrypto: (crypto) => {
+    const next = get().customCryptos.map(c => c.id === crypto.id ? crypto : c);
+    localStorage.setItem('midas_custom_cryptos', JSON.stringify(next));
+    set({ customCryptos: next });
+  },
 
   toggleTheme: () => {
     const nextTheme = get().theme === 'dark' ? 'light' : 'dark';
@@ -109,12 +139,15 @@ export const useAppStore = create<AppState>((set, get) => ({
       const st = get();
       const newLiveQuotes = res.rates;
       const effective = { ...newLiveQuotes };
+      const usdcRate = newLiveQuotes['USDC'] || 1;
       if (st.manualPricingEnabled) {
-        const usdcRate = newLiveQuotes['USDC'] || 1;
         ['BTC', 'ETH', 'SOL'].forEach(asset => {
           if (st.manualQuotes[asset]) effective[asset] = st.manualQuotes[asset] * usdcRate;
         });
       }
+      st.customCryptos.forEach(c => {
+        if (st.manualQuotes[c.symbol]) effective[c.symbol] = st.manualQuotes[c.symbol] * usdcRate;
+      });
       
       set({
         liveQuotes: newLiveQuotes,
@@ -137,12 +170,15 @@ export const useAppStore = create<AppState>((set, get) => ({
     localStorage.setItem('midas_manual_pricing', enabled ? 'true' : 'false');
     const st = get();
     const effective = { ...st.liveQuotes };
+    const usdcRate = st.liveQuotes['USDC'] || 1;
     if (enabled) {
-      const usdcRate = st.liveQuotes['USDC'] || 1;
       ['BTC', 'ETH', 'SOL'].forEach(asset => {
         if (st.manualQuotes[asset]) effective[asset] = st.manualQuotes[asset] * usdcRate;
       });
     }
+    st.customCryptos.forEach(c => {
+      if (st.manualQuotes[c.symbol]) effective[c.symbol] = st.manualQuotes[c.symbol] * usdcRate;
+    });
     set({ manualPricingEnabled: enabled, quotes: effective });
   },
 
@@ -153,13 +189,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     
     const st = get();
     const effective = { ...st.liveQuotes };
+    const usdcRate = st.liveQuotes['USDC'] || 1;
     if (st.manualPricingEnabled) {
-      const usdcRate = st.liveQuotes['USDC'] || 1;
       ['BTC', 'ETH', 'SOL'].forEach(a => {
         const val = a === asset ? price : next[a];
         if (val) effective[a] = val * usdcRate;
       });
     }
+    st.customCryptos.forEach(c => {
+      const val = c.symbol === asset ? price : next[c.symbol];
+      if (val) effective[c.symbol] = val * usdcRate;
+    });
     
     set({ manualQuotes: next, quotes: effective });
   }

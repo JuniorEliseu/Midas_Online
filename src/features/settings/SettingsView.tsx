@@ -10,7 +10,7 @@ import { ShieldCheck, RefreshCw, Database, Sparkles, Trash2, AlertTriangle } fro
 import { deleteAllUserData } from '@/services/db';
 
 export const SettingsView: React.FC = () => {
-  const { quotesUpdated, quotesSource, isOffline, refreshRates, theme, toggleTheme, manualPricingEnabled, setManualPricingEnabled, manualQuotes, updateManualQuote } = useAppStore();
+  const { quotesUpdated, quotesSource, isOffline, refreshRates, theme, toggleTheme, manualPricingEnabled, setManualPricingEnabled, manualQuotes, updateManualQuote, customCryptos } = useAppStore();
   const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
   const [clearDataConfirmText, setClearDataConfirmText] = useState('');
   const [isClearing, setIsClearing] = useState(false);
@@ -117,27 +117,16 @@ export const SettingsView: React.FC = () => {
 
           {manualPricingEnabled && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30">
-              <Input
-                label="Preço do Bitcoin (BTC)"
-                type="number"
-                step="any"
-                value={manualQuotes['BTC'] || ''}
-                onChange={(e) => updateManualQuote('BTC', parseFloat(e.target.value))}
-              />
-              <Input
-                label="Preço do Ethereum (ETH)"
-                type="number"
-                step="any"
-                value={manualQuotes['ETH'] || ''}
-                onChange={(e) => updateManualQuote('ETH', parseFloat(e.target.value))}
-              />
-              <Input
-                label="Preço da Solana (SOL)"
-                type="number"
-                step="any"
-                value={manualQuotes['SOL'] || ''}
-                onChange={(e) => updateManualQuote('SOL', parseFloat(e.target.value))}
-              />
+              {['BTC', 'ETH', 'SOL', ...(customCryptos?.map(c => c.symbol) || [])].map(asset => (
+                <Input
+                  key={asset}
+                  label={`Preço do ${asset}`}
+                  type="number"
+                  step="any"
+                  value={manualQuotes[asset] || ''}
+                  onChange={(e) => updateManualQuote(asset, parseFloat(e.target.value))}
+                />
+              ))}
             </div>
           )}
         </div>

@@ -110,6 +110,15 @@ export interface FixedExpense {
   lastProcessedMonth?: string; // YYYY-MM
 }
 
+export interface CustomCrypto {
+  id: string;
+  symbol: string;
+  name: string;
+  network: string;
+  addedAt: number;
+  svgIcon?: string;
+}
+
 export interface BackupPayload {
   version: string;
   createdAt: string;
@@ -119,6 +128,7 @@ export interface BackupPayload {
   investments: Investment[];
   defiPools: DeFiPool[];
   fixedExpenses?: FixedExpense[];
+  customCryptos?: CustomCrypto[];
 }
 
 export interface Category {
