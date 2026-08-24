@@ -126,6 +126,7 @@ export const AccountsView: React.FC = () => {
 
       if (data.customBalances) {
         Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
+          if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
           const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
           if (!isNaN(val)) cryptoBalances![symbol] = val;
         });
@@ -139,6 +140,7 @@ export const AccountsView: React.FC = () => {
       
       if (data.customBalances) {
         Object.keys(data.customBalances).forEach(symbol => {
+          if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
           if (quotes[symbol] && quotes.USDC) {
              parsedBalance += (cryptoBalances![symbol] || 0) * (quotes[symbol] / quotes.USDC);
           }
@@ -302,7 +304,7 @@ export const AccountsView: React.FC = () => {
                   (newB.USDC || 0);
 
     customCryptos.forEach(c => {
-      if (newB[c.symbol] && quotes[c.symbol]) {
+      if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newB[c.symbol] && quotes[c.symbol]) {
         newUSDC += newB[c.symbol] * (quotes[c.symbol] / quotes.USDC);
       }
     });
@@ -331,7 +333,9 @@ export const AccountsView: React.FC = () => {
     if (account.type === 'cripto') {
       const initCustom: Record<string, string> = {};
       customCryptos.forEach(c => {
-        initCustom[c.symbol] = account.cryptoBalances?.[c.symbol]?.toString() || '0';
+        if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol)) {
+          initCustom[c.symbol] = account.cryptoBalances?.[c.symbol]?.toString() || '0';
+        }
       });
 
       resetAdjust({
@@ -369,6 +373,7 @@ export const AccountsView: React.FC = () => {
 
       if (data.customBalances) {
         Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
+          if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
           const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
           if (!isNaN(val)) newCryptoBalances[symbol] = val;
         });
@@ -380,7 +385,7 @@ export const AccountsView: React.FC = () => {
                       newCryptoBalances.USDC;
 
       customCryptos.forEach(c => {
-        if (newCryptoBalances[c.symbol] && quotes[c.symbol]) {
+        if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newCryptoBalances[c.symbol] && quotes[c.symbol]) {
           newUSDC += newCryptoBalances[c.symbol] * (quotes[c.symbol] / quotes.USDC);
         }
       });
@@ -506,7 +511,7 @@ export const AccountsView: React.FC = () => {
               convertedVal = btcVal + ethVal + solVal + usdcVal;
 
               customCryptos.forEach(c => {
-                if (account.cryptoBalances?.[c.symbol]) {
+                if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && account.cryptoBalances?.[c.symbol]) {
                   convertedVal += convertCurrency(account.cryptoBalances[c.symbol], c.symbol as Currency, baseCurrency, quotes);
                 }
               });
@@ -539,7 +544,7 @@ export const AccountsView: React.FC = () => {
               displayBalanceNative = btcUSDC + ethUSDC + solUSDC + usdcUSDC;
               
               customCryptos.forEach(c => {
-                if (account.cryptoBalances?.[c.symbol]) {
+                if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && account.cryptoBalances?.[c.symbol]) {
                   displayBalanceNative += convertCurrency(account.cryptoBalances[c.symbol], c.symbol as Currency, 'USDC', quotes);
                 }
               });

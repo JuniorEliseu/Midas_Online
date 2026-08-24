@@ -11,7 +11,7 @@ import ReactECharts from 'echarts-for-react';
 import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDownRight, Sparkles, PieChart, BarChart3, Plus, ArrowRight, Activity } from 'lucide-react';
 
 export const Dashboard: React.FC = () => {
-  const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab } = useAppStore();
+  const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab, customCryptos } = useAppStore();
   const [chartTimeframe, setChartTimeframe] = useState<6 | 12>(6);
 
   const { data: accountsData } = useFirestoreCollection<Account>('accounts');
@@ -38,6 +38,13 @@ export const Dashboard: React.FC = () => {
         val += convertCurrency(acc.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
         val += convertCurrency(acc.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
         val += convertCurrency(acc.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
+        
+        customCryptos.forEach(c => {
+          if (!native.includes(c.symbol) && acc.cryptoBalances?.[c.symbol]) {
+            val += convertCurrency(acc.cryptoBalances[c.symbol], c.symbol as Currency, baseCurrency, quotes);
+          }
+        });
+        
         cryptoAccountsTotal += val;
       } else {
         const val = convertCurrency(acc.initialBalance, acc.currency, baseCurrency, quotes);
@@ -56,7 +63,9 @@ export const Dashboard: React.FC = () => {
     });
 
     let defiTot = cryptoAccountsTotal;
+    const native = ['BTC', 'ETH', 'SOL', 'USDC'];
     defiPools.forEach(pool => {
+
       // DeFi pools são valorizados primariamente em USD
       defiTot += convertCurrency(pool.stakedTotalValueUSD + pool.pendingRewardsUSD, 'USD', baseCurrency, quotes);
     });
