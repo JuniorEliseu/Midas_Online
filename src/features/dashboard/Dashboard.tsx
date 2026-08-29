@@ -133,18 +133,19 @@ export const Dashboard: React.FC = () => {
         textStyle: { color: textColor }
       },
       legend: {
-        orient: 'vertical',
-        right: 10,
-        top: 'center',
-        textStyle: { color: textColor, fontSize: 12 },
-        icon: 'circle'
+        orient: 'horizontal',
+        bottom: 0,
+        left: 'center',
+        textStyle: { color: textColor, fontSize: 11 },
+        icon: 'circle',
+        itemGap: 10
       },
       series: [
         {
           name: 'Patrimônio',
           type: 'pie',
-          radius: ['55%', '82%'],
-          center: ['40%', '50%'],
+          radius: ['40%', '70%'],
+          center: ['50%', '45%'],
           avoidLabelOverlap: true,
           itemStyle: {
             borderRadius: 8,
@@ -286,6 +287,7 @@ export const Dashboard: React.FC = () => {
     const months: string[] = [];
     const monthlyIncome: number[] = new Array(chartTimeframe).fill(0);
     const monthlyExpense: number[] = new Array(chartTimeframe).fill(0);
+    const monthlyInvestment: number[] = new Array(chartTimeframe).fill(0);
     const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     
     const now = new Date();
@@ -307,26 +309,33 @@ export const Dashboard: React.FC = () => {
         if (tx.type === 'income') {
           monthlyIncome[index] += baseAmount;
         } else if (tx.type === 'expense') {
-          monthlyExpense[index] += baseAmount;
+          if (tx.category === 'Investimentos') {
+            monthlyInvestment[index] += baseAmount;
+          } else {
+            monthlyExpense[index] += baseAmount;
+          }
         }
       }
     });
 
     const avgIncome = monthlyIncome.reduce((a, b) => a + b, 0) / chartTimeframe;
     const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / chartTimeframe;
+    const avgInvestment = monthlyInvestment.reduce((a, b) => a + b, 0) / chartTimeframe;
 
     return {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      legend: { data: ['Receitas', 'Despesas', 'Média Receitas', 'Média Despesas'], textStyle: { color: textColor }, bottom: 0 },
-      grid: { top: 20, right: 20, bottom: 45, left: 45, containLabel: true },
+      legend: { data: ['Receitas', 'Despesas', 'Investimentos', 'Média Receitas', 'Média Despesas', 'Média Invest.'], textStyle: { color: textColor }, bottom: 0 },
+      grid: { top: 20, right: 20, bottom: 65, left: 45, containLabel: true },
       xAxis: { type: 'category', data: months, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } }, axisLabel: { color: textColor, formatter: (val: number) => `${(val / 1000).toFixed(0)}k` } },
       series: [
         { name: 'Receitas', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: monthlyIncome.map(v => Number(v.toFixed(2))) },
         { name: 'Despesas', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: monthlyExpense.map(v => Number(v.toFixed(2))) },
+        { name: 'Investimentos', type: 'bar', itemStyle: { color: '#F59E0B', borderRadius: [4, 4, 0, 0] }, data: monthlyInvestment.map(v => Number(v.toFixed(2))) },
         { name: 'Média Receitas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(chartTimeframe).fill(avgIncome).map(v => Number(v.toFixed(2))) },
-        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) }
+        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) },
+        { name: 'Média Invest.', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#D97706' }, data: new Array(chartTimeframe).fill(avgInvestment).map(v => Number(v.toFixed(2))) }
       ]
     };
   }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
@@ -351,7 +360,7 @@ export const Dashboard: React.FC = () => {
         
         if (tx.type === 'income') {
           incomeByCategory[tx.category] = (incomeByCategory[tx.category] || 0) + baseAmount;
-        } else if (tx.type === 'expense') {
+        } else if (tx.type === 'expense' && tx.category !== 'Investimentos') {
           expenseByCategory[tx.category] = (expenseByCategory[tx.category] || 0) + baseAmount;
         }
       }
@@ -377,6 +386,70 @@ export const Dashboard: React.FC = () => {
       }
     };
   }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
+
+  // 6. Gráfico de Alocação de Investimentos (Rosca)
+  const investmentAllocationOption = useMemo(() => {
+    const isDark = theme === 'dark';
+    const textColor = isDark ? '#E5E7EB' : '#1F2937';
+
+    let acoesTotal = 0;
+    let rendaFixaTotal = 0;
+    let fundosTotal = 0;
+    let criptoTotal = defiTotal; // Inicia com o DeFi total
+
+    investments.forEach(inv => {
+      const val = inv.quantity * inv.currentPrice;
+      const baseVal = convertCurrency(val, inv.currency, baseCurrency, quotes);
+      
+      if (inv.type === 'acao') acoesTotal += baseVal;
+      else if (inv.type === 'renda_fixa') rendaFixaTotal += baseVal;
+      else if (inv.type === 'fundo') fundosTotal += baseVal;
+      else if (inv.type === 'cripto_ativo') criptoTotal += baseVal;
+    });
+
+    return {
+      backgroundColor: 'transparent',
+      tooltip: {
+        trigger: 'item',
+        formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
+        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        borderColor: isDark ? '#374151' : '#E5E7EB',
+        textStyle: { color: textColor }
+      },
+      legend: {
+        orient: 'horizontal',
+        bottom: 0,
+        left: 'center',
+        textStyle: { color: textColor, fontSize: 11 },
+        icon: 'circle',
+        itemGap: 10
+      },
+      series: [
+        {
+          name: 'Alocação de Investimentos',
+          type: 'pie',
+          radius: ['40%', '70%'],
+          center: ['50%', '45%'],
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderRadius: 8,
+            borderColor: isDark ? '#121824' : '#FFFFFF',
+            borderWidth: 2
+          },
+          label: { show: false },
+          emphasis: {
+            label: { show: true, fontSize: 14, fontWeight: 'bold', fill: textColor }
+          },
+          data: [
+            { value: Number(acoesTotal.toFixed(2)), name: 'Ações / RV', itemStyle: { color: '#3B82F6' } }, // Azul
+            { value: Number(rendaFixaTotal.toFixed(2)), name: 'Renda Fixa', itemStyle: { color: '#10B981' } }, // Verde
+            { value: Number(fundosTotal.toFixed(2)), name: 'Fundos / ETFs', itemStyle: { color: '#F59E0B' } }, // Amarelo
+            { value: Number(criptoTotal.toFixed(2)), name: 'Cripto & DeFi', itemStyle: { color: '#8B5CF6' } }  // Roxo
+          ].filter(item => item.value > 0)
+        }
+      ]
+    };
+  }, [investments, defiTotal, baseCurrency, quotes, theme]);
 
   const timeframeSelector = (
     <select 
@@ -499,15 +572,26 @@ export const Dashboard: React.FC = () => {
       </div>
 
       {/* Gráficos Interativos ECharts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Gráfico 1: Alocação Patrimonial */}
         <Card title={
           <span className="flex items-center gap-2 text-base font-bold">
-            <PieChart className="w-5 h-5 text-blue-500" /> Alocação de Patrimônio ({baseCurrency})
+            <PieChart className="w-5 h-5 text-blue-500" /> Patrimônio Geral ({baseCurrency})
           </span>
-        } subtitle="Distribuição por classe de ativos e liquidez ao vivo">
+        } subtitle="Distribuição por classe de liquidez">
           <div className="w-full h-[300px] mt-2">
             <ReactECharts option={allocationChartOption} style={{ height: '300px', width: '100%' }} />
+          </div>
+        </Card>
+
+        {/* Gráfico de Rosca de Investimentos */}
+        <Card title={
+          <span className="flex items-center gap-2 text-base font-bold">
+            <TrendingUp className="w-5 h-5 text-amber-500" /> Carteira de Ativos ({baseCurrency})
+          </span>
+        } subtitle="Distribuição de alocação de investimentos">
+          <div className="w-full h-[300px] mt-2">
+            <ReactECharts option={investmentAllocationOption} style={{ height: '300px', width: '100%' }} />
           </div>
         </Card>
 
@@ -516,7 +600,7 @@ export const Dashboard: React.FC = () => {
           <span className="flex items-center gap-2 text-base font-bold">
             <TrendingUp className="w-5 h-5 text-purple-500" /> Evolução Patrimonial
           </span>
-        } subtitle="Crescimento patrimonial e fluxo de aportes dos últimos 6 meses (Simulado)">
+        } subtitle="Crescimento (Últimos 12m)">
           <div className="w-full h-[300px] mt-2">
             <ReactECharts option={evolutionChartOption} style={{ height: '300px', width: '100%' }} />
           </div>
@@ -598,6 +682,7 @@ export const Dashboard: React.FC = () => {
                 {recentTransactions.map((tx) => {
                   const isIncome = tx.type === 'income';
                   const isTransfer = tx.type === 'transfer';
+                  const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
                   const account = accounts.find(a => a.id === tx.accountId);
                   const curr = account ? account.currency : 'BRL';
                   
@@ -610,13 +695,15 @@ export const Dashboard: React.FC = () => {
                               ? 'bg-emerald-500/10 text-emerald-500' 
                               : isTransfer 
                               ? 'bg-blue-500/10 text-blue-500' 
+                              : isInvestment
+                              ? 'bg-amber-500/10 text-amber-500'
                               : 'bg-rose-500/10 text-rose-500'
                           }`}>
-                            {isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                            {isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                           </div>
                           <div>
                             <p className="font-semibold text-gray-800 dark:text-gray-200 text-xs uppercase">
-                              {isIncome ? 'Entrada' : isTransfer ? 'Transferência' : 'Saída'}
+                              {isIncome ? 'Entrada' : isTransfer ? 'Transferência' : isInvestment ? 'Investimento' : 'Saída'}
                             </p>
                             <p className="text-[11px] text-gray-400">{formatDate(tx.date)}</p>
                           </div>
@@ -627,12 +714,12 @@ export const Dashboard: React.FC = () => {
                         <p className="text-xs text-gray-400">{account ? account.name : 'Conta Geral'}</p>
                       </td>
                       <td className="py-3.5 pr-4">
-                        <Badge variant={isIncome ? 'success' : isTransfer ? 'info' : 'default'}>
+                        <Badge variant={isIncome ? 'success' : isTransfer ? 'info' : isInvestment ? 'warning' : 'default'}>
                           {tx.category}
                         </Badge>
                       </td>
                       <td className="py-3.5 text-right font-bold whitespace-nowrap">
-                        <span className={isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : 'text-gray-800 dark:text-gray-200'}>
+                        <span className={isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'}>
                           {isIncome ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(tx.amount, curr, privacyMode)}
                         </span>
                       </td>

@@ -23,7 +23,7 @@ import {
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeftRight, Plus, Search, Trash2, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpDown, Download } from 'lucide-react';
+import { ArrowLeftRight, Plus, Search, Trash2, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpDown, Download, TrendingUp, Edit2 } from 'lucide-react';
 
 const transactionSchema = z.object({
   type: z.enum(['income', 'expense', 'transfer']),
@@ -60,6 +60,29 @@ export const TransactionsView: React.FC = () => {
   const [filterType, setFilterType] = useState<string>('');
   const [filterCategory, setFilterCategory] = useState<string>('');
   const [filterAccount, setFilterAccount] = useState<string>('');
+
+  const [isEditCategoryModalOpen, setIsEditCategoryModalOpen] = useState(false);
+  const [txToEdit, setTxToEdit] = useState<any>(null);
+  const [newCategory, setNewCategory] = useState('');
+
+  const handleEditCategoryClick = (tx: any) => {
+    setTxToEdit(tx);
+    setNewCategory(tx.category);
+    setIsEditCategoryModalOpen(true);
+  };
+
+  const handleSaveCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!txToEdit || !newCategory.trim()) return;
+    try {
+      await updateData('transactions', txToEdit.id, { category: newCategory.trim() });
+      setIsEditCategoryModalOpen(false);
+      setTxToEdit(null);
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao atualizar categoria');
+    }
+  };
 
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx: any) => {
@@ -320,10 +343,12 @@ export const TransactionsView: React.FC = () => {
     {
       accessorKey: 'type',
       header: 'Tipo',
-      cell: ({ getValue }: any) => {
+      cell: ({ row, getValue }: any) => {
         const t = getValue() as TransactionType;
+        const isInvestment = t === 'expense' && row.original.category === 'Investimentos';
         if (t === 'income') return <Badge variant="success" className="flex gap-1 items-center"><ArrowUpRight className="w-3 h-3" /> Entrada</Badge>;
         if (t === 'transfer') return <Badge variant="info">Transferência</Badge>;
+        if (isInvestment) return <Badge variant="warning" className="flex gap-1 items-center"><TrendingUp className="w-3 h-3" /> Investimento</Badge>;
         return <Badge variant="danger" className="flex gap-1 items-center"><ArrowDownRight className="w-3 h-3" /> Saída</Badge>;
       }
     },
@@ -368,10 +393,11 @@ export const TransactionsView: React.FC = () => {
         const curr = acc ? acc.currency : 'BRL';
         const isInc = tx.type === 'income';
         const isTrans = tx.type === 'transfer';
+        const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
 
         return (
           <div className="text-right font-extrabold font-mono text-sm">
-            <span className={isInc ? 'text-emerald-500' : isTrans ? 'text-blue-500' : 'text-gray-900 dark:text-gray-100'}>
+            <span className={isInc ? 'text-emerald-500' : isTrans ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-900 dark:text-gray-100'}>
               {isInc ? '+ ' : isTrans ? '≈ ' : '- '}{formatCurrency(tx.amount, curr, privacyMode)}
             </span>
           </div>
@@ -382,7 +408,14 @@ export const TransactionsView: React.FC = () => {
       id: 'actions',
       header: '',
       cell: ({ row }: any) => (
-        <div className="text-right">
+        <div className="text-right flex justify-end">
+          <button
+            onClick={() => handleEditCategoryClick(row.original)}
+            className="p-1 text-gray-400 hover:text-blue-500 rounded-lg hover:bg-blue-500/10 transition-colors mr-1"
+            title="Alterar Categoria / Transformar em Investimento"
+          >
+            <Edit2 className="w-4 h-4" />
+          </button>
           <button
             onClick={() => handleDelete(row.original.id)}
             className="p-1 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
@@ -710,6 +743,27 @@ export const TransactionsView: React.FC = () => {
             <Button type="submit" variant="primary" isLoading={isSubmitting}>
               Registrar no IndexedDB
             </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Edição de Categoria */}
+      <Modal isOpen={isEditCategoryModalOpen} onClose={() => setIsEditCategoryModalOpen(false)} title="Alterar Categoria">
+        <form onSubmit={handleSaveCategory} className="space-y-4">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Atualize a categoria deste lançamento. Para transformá-lo em um investimento e separá-lo das suas despesas nos gráficos, digite exatamente: <strong>Investimentos</strong>
+          </p>
+          <Input 
+            label="Categoria"
+            value={newCategory}
+            onChange={(e) => setNewCategory(e.target.value)}
+            placeholder="Ex: Investimentos, Mercado, etc."
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsEditCategoryModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary">Salvar Categoria</Button>
           </div>
         </form>
       </Modal>

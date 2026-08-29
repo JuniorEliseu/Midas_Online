@@ -117,7 +117,7 @@ export const SettingsView: React.FC = () => {
 
           {manualPricingEnabled && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30">
-              {['BTC', 'ETH', 'SOL', ...(customCryptos?.map(c => c.symbol) || [])].map(asset => (
+              {Array.from(new Set(['BTC', 'ETH', 'SOL', ...(customCryptos?.map(c => c.symbol) || [])])).map(asset => (
                 <Input
                   key={asset}
                   label={`Preço do ${asset}`}
