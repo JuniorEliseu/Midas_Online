@@ -236,7 +236,7 @@ export const Dashboard: React.FC = () => {
       grid: {
         top: 20,
         right: 20,
-        bottom: 45,
+        bottom: 65,
         left: 45,
         containLabel: true
       },
@@ -349,7 +349,7 @@ export const Dashboard: React.FC = () => {
       backgroundColor: 'transparent',
       tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
       legend: { data: ['Receitas', 'Despesas', 'Investimentos', 'Média Receitas', 'Média Despesas', 'Média Invest.'], textStyle: { color: textColor }, bottom: 0 },
-      grid: { top: 20, right: 20, bottom: 65, left: 45, containLabel: true },
+      grid: { top: 20, right: 20, bottom: 85, left: 45, containLabel: true },
       xAxis: { type: 'category', data: months, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } }, axisLabel: { color: textColor, formatter: (val: number) => `${(val / 1000).toFixed(0)}k` } },
       series: [
