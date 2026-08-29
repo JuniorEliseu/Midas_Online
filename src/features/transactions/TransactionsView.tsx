@@ -133,6 +133,20 @@ export const TransactionsView: React.FC = () => {
       : [{ value: 'Outros', label: 'Outros (Cadastre em Categorias)' }];
   }, [categories, selectedType]);
 
+  const editCategoryOptions = useMemo(() => {
+    if (!txToEdit) return [];
+    if (txToEdit.type === 'transfer') {
+      return [{ value: 'Transferência', label: 'Transferência' }];
+    }
+    const filtered = categories.filter((c: any) => c.type === txToEdit.type || c.type === 'both');
+    const opts = filtered.map((c: any) => ({ value: c.name, label: c.name }));
+    opts.push({ value: 'Investimentos', label: 'Investimentos (Aporte)' });
+    
+    // Remover duplicatas
+    const uniqueOpts = Array.from(new Map(opts.map(item => [item.value, item])).values());
+    return uniqueOpts.length > 0 ? uniqueOpts : [{ value: 'Outros', label: 'Outros' }];
+  }, [categories, txToEdit]);
+
   const onSubmit = async (data: TxFormValues) => {
     const accId = data.accountId;
     const amountNum = parseFloat(data.amount.replace(',', '.'));
@@ -751,15 +765,13 @@ export const TransactionsView: React.FC = () => {
       <Modal isOpen={isEditCategoryModalOpen} onClose={() => setIsEditCategoryModalOpen(false)} title="Alterar Categoria">
         <form onSubmit={handleSaveCategory} className="space-y-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Atualize a categoria deste lançamento. Para transformá-lo em um investimento e separá-lo das suas despesas nos gráficos, digite exatamente: <strong>Investimentos</strong>
+            Selecione a nova categoria para este lançamento. Para transformá-lo em um aporte e separá-lo das suas despesas, escolha <strong>Investimentos</strong>.
           </p>
-          <Input 
+          <Select 
             label="Categoria"
             value={newCategory}
             onChange={(e) => setNewCategory(e.target.value)}
-            placeholder="Ex: Investimentos, Mercado, etc."
-            required
-            autoFocus
+            options={editCategoryOptions}
           />
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setIsEditCategoryModalOpen(false)}>Cancelar</Button>

@@ -180,6 +180,7 @@ export const Dashboard: React.FC = () => {
 
     const months: string[] = [];
     const monthlyNetFlow: number[] = new Array(12).fill(0);
+    const monthlyInvestmentFlow: number[] = new Array(12).fill(0);
     const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     
     const now = new Date();
@@ -201,7 +202,11 @@ export const Dashboard: React.FC = () => {
         if (tx.type === 'income') {
           monthlyNetFlow[index] += baseAmount;
         } else if (tx.type === 'expense') {
-          monthlyNetFlow[index] -= baseAmount;
+          if (tx.category === 'Investimentos') {
+            monthlyInvestmentFlow[index] -= baseAmount;
+          } else {
+            monthlyNetFlow[index] -= baseAmount;
+          }
         }
       }
     });
@@ -211,7 +216,7 @@ export const Dashboard: React.FC = () => {
     
     for (let i = 11; i >= 0; i--) {
       growthData[i] = currentWorthForCalc;
-      currentWorthForCalc -= monthlyNetFlow[i];
+      currentWorthForCalc -= (monthlyNetFlow[i] + monthlyInvestmentFlow[i]);
     }
 
     return {
@@ -222,10 +227,16 @@ export const Dashboard: React.FC = () => {
         borderColor: isDark ? '#374151' : '#E5E7EB',
         textStyle: { color: isDark ? '#F9FAFB' : '#111827' }
       },
+      legend: {
+        data: ['Evolução Patrimonial', 'Fluxo Líquido', 'Investimentos'],
+        bottom: 0,
+        textStyle: { color: textColor },
+        itemGap: 15
+      },
       grid: {
         top: 20,
         right: 20,
-        bottom: 25,
+        bottom: 45,
         left: 45,
         containLabel: true
       },
@@ -263,14 +274,26 @@ export const Dashboard: React.FC = () => {
           data: growthData.map(v => Number(Math.max(0, v).toFixed(2)))
         },
         {
-          name: 'Aporte Mensal (Fluxo)',
+          name: 'Fluxo Líquido',
           type: 'bar',
-          barWidth: 12, // Um pouco mais fina para acomodar 12 barras
+          barWidth: 10,
           data: monthlyNetFlow.map(v => ({
             value: Number(v.toFixed(2)),
             itemStyle: {
-              color: v < 0 ? '#EF4444' : '#10B981', // Vermelho se negativo, verde se positivo
-              borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0] // Arredonda a ponta na direção correta
+              color: v < 0 ? '#EF4444' : '#10B981',
+              borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0]
+            }
+          }))
+        },
+        {
+          name: 'Investimentos',
+          type: 'bar',
+          barWidth: 10,
+          data: monthlyInvestmentFlow.map(v => ({
+            value: Number(v.toFixed(2)),
+            itemStyle: {
+              color: '#F59E0B',
+              borderRadius: v < 0 ? [0, 0, 4, 4] : [4, 4, 0, 0]
             }
           }))
         }
