@@ -223,11 +223,11 @@ export const AccountsView: React.FC = () => {
     // Calculando quanto esta conta já delegou globalmente:
     const totalDelegated = goals.reduce((sum, g) => {
       if (g.allocations) {
-        const alloc = g.allocations.find((a: any) => a.accountId === delegateAccountId);
+        const alloc = g.allocations.find((a: any) => String(a.accountId) === String(delegateAccountId));
         return sum + (alloc ? alloc.amount : 0);
       }
       // legacy fallback
-      if (g.accountId === delegateAccountId) {
+      if (String(g.accountId) === String(delegateAccountId)) {
          return sum + g.currentAmount;
       }
       return sum;
@@ -250,7 +250,7 @@ export const AccountsView: React.FC = () => {
       updatedAllocations = [{ accountId: goal.accountId, amount: goal.currentAmount }];
     }
 
-    const allocIndex = updatedAllocations.findIndex((a: any) => a.accountId === delegateAccountId);
+    const allocIndex = updatedAllocations.findIndex((a: any) => String(a.accountId) === String(delegateAccountId));
     if (allocIndex !== -1) {
       updatedAllocations[allocIndex].amount += amountNum;
     } else {
@@ -523,13 +523,13 @@ export const AccountsView: React.FC = () => {
             // Calcular Saldo Delegado e Livre (em Moeda Nativa da Conta)
             const totalDelegatedNative = goals.reduce((sum, goal) => {
               if (goal.allocations) {
-                const alloc = goal.allocations.find((a: any) => a.accountId === account.id);
+                const alloc = goal.allocations.find((a: any) => String(a.accountId) === String(account.id));
                 if (alloc) {
                   // A alocação foi guardada na moeda da caixinha (goal.currency).
                   // Precisamos converter de volta para a moeda da conta.
                   return sum + convertCurrency(alloc.amount, goal.currency, account.currency, quotes);
                 }
-              } else if (goal.accountId === account.id) {
+              } else if (String(goal.accountId) === String(account.id)) {
                 return sum + convertCurrency(goal.currentAmount, goal.currency, account.currency, quotes);
               }
               return sum;

@@ -22,8 +22,8 @@ export function useFirestoreCollection<T = any>(colName: string, orderField?: st
 
   const data = useMemo(() => {
     return snapshot?.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
+      ...doc.data(),
+      id: doc.id
     })) as T[] | undefined;
   }, [snapshot]);
 
