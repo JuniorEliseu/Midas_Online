@@ -4,7 +4,7 @@ import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
 import type { InvestmentType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
-import { formatCurrency, formatPercentage } from '@/utils/formatters';
+import { formatCurrency, formatPercentage, getLocalDateString } from '@/utils/formatters';
 import { calculateImpermanentLoss, getDaysBetween, getIRRate, getIOFRate } from '@/utils/calculators';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -261,9 +261,9 @@ export const InvestmentsView: React.FC = () => {
         accountId: acc.id,
         amount: amount,
         cryptoToken: 'USDC',
-        category: 'Rendimentos DeFi',
+        category: 'Rendimentos',
         description: `Harvest de ${pool.protocol}`,
-        date: new Date().toISOString().split('T')[0]
+        date: getLocalDateString()
       });
     } else {
       // Convertendo o valor colhido de USD para a moeda da conta de destino
@@ -277,9 +277,9 @@ export const InvestmentsView: React.FC = () => {
         type: 'income',
         accountId: acc.id,
         amount: amountInAccCurrency,
-        category: 'Rendimentos DeFi',
+        category: 'Rendimentos',
         description: `Harvest de ${pool.protocol}`,
-        date: new Date().toISOString().split('T')[0]
+        date: getLocalDateString()
       });
     }
 
@@ -311,9 +311,9 @@ export const InvestmentsView: React.FC = () => {
       type: 'income',
       accountId: acc.id,
       amount: amountInAccCurrency,
-      category: 'Saque de Investimento',
+      category: 'Rendimentos',
       description: `Proventos/Dividendos de ${inv.ticker}`,
-      date: new Date().toISOString().split('T')[0]
+      date: getLocalDateString()
     });
 
     setDividendModalOpen(false);
@@ -346,20 +346,45 @@ export const InvestmentsView: React.FC = () => {
     if (!itemToClose) return;
 
     if (closeTargetAccountId) {
-      const amount = parseFloat(closeRetrievedAmount.replace(',', '.'));
-      if (!isNaN(amount) && amount > 0) {
+      const retrievedAmount = parseFloat(closeRetrievedAmount.replace(',', '.'));
+      if (!isNaN(retrievedAmount) && retrievedAmount >= 0) {
         const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
         if (acc) {
-          const amountInAccCurrency = convertCurrency(amount, itemToClose.currency, acc.currency, quotes);
-          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+          // Custo aportado original (quantidade * preço médio) na moeda do ativo
+          const originalCost = (itemToClose.quantity || 0) * (itemToClose.averagePrice || 0);
+          const netYield = retrievedAmount - originalCost;
+
+          // Conversão para a moeda da conta de destino
+          const retrievedInAccCurrency = convertCurrency(retrievedAmount, itemToClose.currency, acc.currency, quotes);
+          const originalCostInAccCurrency = convertCurrency(originalCost, itemToClose.currency, acc.currency, quotes);
+          const netYieldInAccCurrency = convertCurrency(netYield, itemToClose.currency, acc.currency, quotes);
+
+          // 1. Atualiza o saldo da conta de destino com o total resgatado
+          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + retrievedInAccCurrency });
+
+          // 2. Registra o retorno do principal aportado
           await addData('transactions', {
             type: 'income',
             accountId: acc.id,
-            amount: amountInAccCurrency,
+            amount: originalCostInAccCurrency,
             category: 'Saque de Investimento',
-            description: `Resgate de ${itemToClose.ticker}`,
-            date: new Date().toISOString().split('T')[0]
+            description: `Resgate de Principal - ${itemToClose.ticker || itemToClose.name}`,
+            date: getLocalDateString()
           });
+
+          // 3. Registra a diferença (lucro positivo ou prejuízo negativo) como Rendimentos
+          if (Math.abs(netYieldInAccCurrency) > 0.0001) {
+            await addData('transactions', {
+              type: 'income',
+              accountId: acc.id,
+              amount: netYieldInAccCurrency,
+              category: 'Rendimentos',
+              description: netYield >= 0 
+                ? `Rendimento (Lucro no Encerramento) - ${itemToClose.ticker || itemToClose.name}` 
+                : `Rendimento Negativo (Prejuízo no Encerramento) - ${itemToClose.ticker || itemToClose.name}`,
+              date: getLocalDateString()
+            });
+          }
         }
       }
     }
@@ -373,38 +398,77 @@ export const InvestmentsView: React.FC = () => {
     if (!itemToClose) return;
 
     if (closeTargetAccountId) {
-      const amount = parseFloat(closeRetrievedAmount.replace(',', '.'));
-      if (!isNaN(amount) && amount > 0) {
+      const retrievedAmountUSD = parseFloat(closeRetrievedAmount.replace(',', '.'));
+      if (!isNaN(retrievedAmountUSD) && retrievedAmountUSD >= 0) {
         const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
         if (acc) {
+          const originalStakedUSD = itemToClose.stakedTotalValueUSD || 0;
+          const netYieldUSD = retrievedAmountUSD - originalStakedUSD;
+
           if (acc.type === 'cripto') {
             const newB = { ...acc.cryptoBalances };
-            newB.USDC = (newB.USDC || 0) + amount;
+            newB.USDC = (newB.USDC || 0) + retrievedAmountUSD;
             const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
                             (newB.ETH * (quotes.ETH / quotes.USDC)) +
                             (newB.SOL * (quotes.SOL / quotes.USDC)) +
                             newB.USDC;
             await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+
+            // Principal
             await addData('transactions', {
               type: 'income',
               accountId: acc.id,
-              amount: amount,
+              amount: originalStakedUSD,
               cryptoToken: 'USDC',
               category: 'Saque de Investimento',
-              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
-              date: new Date().toISOString().split('T')[0]
+              description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
+              date: getLocalDateString()
             });
+
+            // Diferença (Rendimento positivo ou negativo)
+            if (Math.abs(netYieldUSD) > 0.0001) {
+              await addData('transactions', {
+                type: 'income',
+                accountId: acc.id,
+                amount: netYieldUSD,
+                cryptoToken: 'USDC',
+                category: 'Rendimentos',
+                description: netYieldUSD >= 0
+                  ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
+                  : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
+                date: getLocalDateString()
+              });
+            }
           } else {
-            const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
-            await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+            const retrievedInAccCurrency = convertCurrency(retrievedAmountUSD, 'USD', acc.currency, quotes);
+            const originalInAccCurrency = convertCurrency(originalStakedUSD, 'USD', acc.currency, quotes);
+            const netYieldInAccCurrency = convertCurrency(netYieldUSD, 'USD', acc.currency, quotes);
+
+            await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + retrievedInAccCurrency });
+
+            // Principal
             await addData('transactions', {
               type: 'income',
               accountId: acc.id,
-              amount: amountInAccCurrency,
+              amount: originalInAccCurrency,
               category: 'Saque de Investimento',
-              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
-              date: new Date().toISOString().split('T')[0]
+              description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
+              date: getLocalDateString()
             });
+
+            // Diferença (Rendimento positivo ou negativo)
+            if (Math.abs(netYieldInAccCurrency) > 0.0001) {
+              await addData('transactions', {
+                type: 'income',
+                accountId: acc.id,
+                amount: netYieldInAccCurrency,
+                category: 'Rendimentos',
+                description: netYieldUSD >= 0
+                  ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
+                  : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
+                date: getLocalDateString()
+              });
+            }
           }
         }
       }
@@ -622,6 +686,9 @@ export const InvestmentsView: React.FC = () => {
                         </p>
                         <p className="text-xl font-extrabold text-emerald-500 font-mono mt-0.5">
                           + {formatCurrency(pool.pendingRewardsUSD, 'USD', privacyMode)}
+                        </p>
+                        <p className="text-[11px] text-emerald-400 font-medium mt-0.5">
+                          ≈ {formatCurrency(rewBase, baseCurrency, privacyMode)}
                         </p>
                         <span className="text-[10px] text-gray-400">Token: {pool.rewardToken}</span>
                         {(pool.harvestCount || 0) > 0 && (
@@ -1248,6 +1315,29 @@ export const InvestmentsView: React.FC = () => {
             required
             autoFocus
           />
+
+          {itemToClose && (() => {
+            const originalCost = (itemToClose.quantity || 0) * (itemToClose.averagePrice || 0);
+            const val = parseFloat(closeRetrievedAmount.replace(',', '.')) || 0;
+            const diff = val - originalCost;
+            return (
+              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200/80 dark:border-gray-700 text-xs space-y-2">
+                <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                  <span>Custo Aportado Original ({itemToClose.ticker || itemToClose.name}):</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(originalCost, itemToClose.currency, false)}</span>
+                </div>
+                <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                  <span>Valor Total Informado de Resgate:</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(val, itemToClose.currency, false)}</span>
+                </div>
+                <div className={`flex justify-between font-bold pt-2 border-t border-gray-200/60 dark:border-gray-700 text-sm ${diff >= 0 ? 'text-purple-600 dark:text-purple-400' : 'text-rose-500'}`}>
+                  <span>Diferença (Rendimento Líquido):</span>
+                  <span>{diff >= 0 ? `+ ${formatCurrency(diff, itemToClose.currency, false)} (Lucro)` : `- ${formatCurrency(Math.abs(diff), itemToClose.currency, false)} (Prejuízo)`}</span>
+                </div>
+              </div>
+            );
+          })()}
+
           <Select
             label="Conta de Destino"
             value={closeTargetAccountId}
@@ -1259,7 +1349,7 @@ export const InvestmentsView: React.FC = () => {
             ]}
           />
           <p className="text-xs text-gray-500 leading-relaxed">
-            <strong>Nota:</strong> O investimento será completamente removido e o valor inserido será creditado na conta selecionada.
+            <strong>Nota:</strong> O principal investido e a diferença apurada (lucro ou prejuízo) serão creditados e lançados automaticamente na aba de Registros e nos gráficos.
           </p>
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setCloseInvModalOpen(false)}>Cancelar</Button>
@@ -1281,6 +1371,29 @@ export const InvestmentsView: React.FC = () => {
             required
             autoFocus
           />
+
+          {itemToClose && (() => {
+            const originalCost = itemToClose.stakedTotalValueUSD || 0;
+            const val = parseFloat(closeRetrievedAmount.replace(',', '.')) || 0;
+            const diff = val - originalCost;
+            return (
+              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200/80 dark:border-gray-700 text-xs space-y-2">
+                <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                  <span>Valor Aportado Original na Pool ({itemToClose.protocol}):</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(originalCost, 'USD', false)}</span>
+                </div>
+                <div className="flex justify-between text-gray-500 dark:text-gray-400">
+                  <span>Valor Total Informado de Resgate:</span>
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(val, 'USD', false)}</span>
+                </div>
+                <div className={`flex justify-between font-bold pt-2 border-t border-gray-200/60 dark:border-gray-700 text-sm ${diff >= 0 ? 'text-purple-600 dark:text-purple-400' : 'text-rose-500'}`}>
+                  <span>Diferença (Rendimento Líquido):</span>
+                  <span>{diff >= 0 ? `+ ${formatCurrency(diff, 'USD', false)} (Lucro)` : `- ${formatCurrency(Math.abs(diff), 'USD', false)} (Prejuízo)`}</span>
+                </div>
+              </div>
+            );
+          })()}
+
           <Select
             label="Conta de Destino"
             value={closeTargetAccountId}
@@ -1292,7 +1405,7 @@ export const InvestmentsView: React.FC = () => {
             ]}
           />
           <p className="text-xs text-gray-500 leading-relaxed">
-            <strong>Nota:</strong> A posição será removida e o valor inserido será convertido para a moeda da conta de destino e creditado. Recompensas e colheitas passadas não afetarão este cálculo.
+            <strong>Nota:</strong> A posição será removida e o valor resgatado será depositado na conta. A diferença (lucro ou prejuízo) será contabilizada como rendimento.
           </p>
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setClosePoolModalOpen(false)}>Cancelar</Button>

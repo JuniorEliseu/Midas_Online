@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
-import type { Account, Transaction, Goal, Investment, DeFiPool } from '@/types';
+import type { Account, Transaction, Goal, Investment, DeFiPool, Currency } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
 import { convertCurrency } from '@/services/api';
-import { formatCurrency, formatPercentage, formatDate } from '@/utils/formatters';
+import { formatCurrency, formatPercentage, formatDate, isYieldTransaction } from '@/utils/formatters';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import ReactECharts from 'echarts-for-react';
-import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDownRight, Sparkles, PieChart, BarChart3, Plus, ArrowRight, Activity } from 'lucide-react';
+import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDownRight, ArrowDownLeft, Sparkles, PieChart, BarChart3, Plus, ArrowRight, Activity } from 'lucide-react';
 
 export const Dashboard: React.FC = () => {
   const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab, customCryptos } = useAppStore();
@@ -26,6 +26,26 @@ export const Dashboard: React.FC = () => {
   const allTransactions = transactionsData || [];
   const recentTransactions = allTransactions.slice(0, 5);
   const goals = goalsData || [];
+
+  // Métricas Consolidadas de Pools DeFi (Valores Reais em tempo real)
+  const { totalPoolsStakedUSD, totalPoolsPendingUSD, totalPoolsHarvestedUSD, avgPoolApr } = useMemo(() => {
+    let staked = 0;
+    let pending = 0;
+    let harvested = 0;
+    let aprSum = 0;
+    defiPools.forEach(p => {
+      staked += p.stakedTotalValueUSD || 0;
+      pending += p.pendingRewardsUSD || 0;
+      harvested += p.totalHarvestedUSD || 0;
+      aprSum += p.apr || 0;
+    });
+    return {
+      totalPoolsStakedUSD: staked,
+      totalPoolsPendingUSD: pending,
+      totalPoolsHarvestedUSD: harvested,
+      avgPoolApr: defiPools.length > 0 ? aprSum / defiPools.length : 0
+    };
+  }, [defiPools]);
 
   // 1. Cálculos Patrimoniais Consolidados
   const { totalNetWorth, accountsTotal, investmentsTotal, defiTotal, goalsTotal, goalsTotCrypto, goalsTotNonCrypto, changeEst24h } = useMemo(() => {
@@ -192,15 +212,20 @@ export const Dashboard: React.FC = () => {
     allTransactions.forEach(tx => {
       const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
       const txDate = new Date(dateStr);
-      const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths <= 11) {
         const index = 11 - diffMonths;
         const acc = accounts.find(a => a.id === tx.accountId);
-        const curr = acc ? acc.currency : 'BRL';
-        const baseAmount = convertCurrency(tx.amount, curr, baseCurrency, quotes);
+        const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
+        const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
         if (tx.type === 'income') {
-          monthlyNetFlow[index] += baseAmount;
+          if (tx.category === 'Saque de Investimento') {
+            monthlyInvestmentFlow[index] += baseAmount;
+          } else {
+            monthlyNetFlow[index] += baseAmount;
+          }
         } else if (tx.type === 'expense') {
           if (tx.category === 'Investimentos') {
             monthlyInvestmentFlow[index] -= baseAmount;
@@ -225,7 +250,17 @@ export const Dashboard: React.FC = () => {
         trigger: 'axis',
         backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
         borderColor: isDark ? '#374151' : '#E5E7EB',
-        textStyle: { color: isDark ? '#F9FAFB' : '#111827' }
+        textStyle: { color: isDark ? '#F9FAFB' : '#111827' },
+        formatter: (params: any[]) => {
+          let str = `<div class="font-bold mb-1">${params[0]?.name || ''}</div>`;
+          params.forEach(p => {
+            str += `<div class="flex items-center justify-between gap-4 text-xs">
+              <span style="color:${p.color}">● ${p.seriesName}:</span>
+              <b>${formatCurrency(p.value, baseCurrency, false)}</b>
+            </div>`;
+          });
+          return str;
+        }
       },
       legend: {
         data: ['Evolução Patrimonial', 'Fluxo Líquido', 'Investimentos'],
@@ -308,9 +343,10 @@ export const Dashboard: React.FC = () => {
     const splitLineColor = isDark ? '#1F2937' : '#E5E7EB';
 
     const months: string[] = [];
-    const monthlyIncome: number[] = new Array(chartTimeframe).fill(0);
+    const monthlyGeneralIncome: number[] = new Array(chartTimeframe).fill(0);
     const monthlyExpense: number[] = new Array(chartTimeframe).fill(0);
     const monthlyInvestment: number[] = new Array(chartTimeframe).fill(0);
+    const monthlyYields: number[] = new Array(chartTimeframe).fill(0);
     const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     
     const now = new Date();
@@ -319,18 +355,28 @@ export const Dashboard: React.FC = () => {
       months.push(monthNames[d.getMonth()]);
     }
 
+    // Contabiliza entradas, rendimentos (positivos e negativos), despesas e aportes
     allTransactions.forEach(tx => {
       const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
       const txDate = new Date(dateStr);
-      const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths < chartTimeframe) {
         const index = (chartTimeframe - 1) - diffMonths;
         const acc = accounts.find(a => a.id === tx.accountId);
-        const curr = acc ? acc.currency : 'BRL';
-        const baseAmount = convertCurrency(tx.amount, curr, baseCurrency, quotes);
+        const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
+        const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
-        if (tx.type === 'income') {
-          monthlyIncome[index] += baseAmount;
+        if (isYieldTransaction(tx)) {
+          // Rendimentos podem ser positivos (lucro/coleta/dividendo) ou negativos (prejuízo de encerramento)
+          monthlyYields[index] += baseAmount;
+        } else if (tx.type === 'income') {
+          if (tx.category === 'Saque de Investimento') {
+            // Resgate do principal investido abate dos aportes (devolução de capital, não é receita nova)
+            monthlyInvestment[index] -= baseAmount;
+          } else {
+            monthlyGeneralIncome[index] += baseAmount;
+          }
         } else if (tx.type === 'expense') {
           if (tx.category === 'Investimentos') {
             monthlyInvestment[index] += baseAmount;
@@ -341,24 +387,57 @@ export const Dashboard: React.FC = () => {
       }
     });
 
-    const avgIncome = monthlyIncome.reduce((a, b) => a + b, 0) / chartTimeframe;
+    // Média de receitas considerando tudo o que entrou (receitas gerais + rendimentos líquidos)
+    const totalGeneralIncome = monthlyGeneralIncome.reduce((a, b) => a + b, 0);
+    const totalYields = monthlyYields.reduce((a, b) => a + b, 0);
+    const totalAllInflows = totalGeneralIncome + totalYields;
+    const avgTotalIncome = totalAllInflows / chartTimeframe;
+
     const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / chartTimeframe;
-    const avgInvestment = monthlyInvestment.reduce((a, b) => a + b, 0) / chartTimeframe;
 
     return {
       backgroundColor: 'transparent',
-      tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-      legend: { data: ['Receitas', 'Despesas', 'Investimentos', 'Média Receitas', 'Média Despesas', 'Média Invest.'], textStyle: { color: textColor }, bottom: 0 },
+      tooltip: { 
+        trigger: 'axis', 
+        axisPointer: { type: 'shadow' },
+        formatter: (params: any[]) => {
+          let str = `<div class="font-bold mb-1.5 text-sm">${params[0]?.name || ''}</div>`;
+          let recVal = 0;
+          let yieldVal = 0;
+          params.forEach(p => {
+            if (p.seriesName === 'Receitas') recVal = p.value || 0;
+            if (p.seriesName === 'Rendimentos') yieldVal = p.value || 0;
+            str += `<div class="flex items-center justify-between gap-4 text-xs py-0.5">
+              <span style="color:${p.color}">● ${p.seriesName}:</span>
+              <b>${formatCurrency(p.value, baseCurrency, false)}</b>
+            </div>`;
+          });
+          const totalInflowMonth = recVal + yieldVal;
+          if (totalInflowMonth !== 0) {
+            str += `<div class="border-t border-gray-200 dark:border-gray-700 mt-1.5 pt-1 flex items-center justify-between gap-4 text-xs ${totalInflowMonth >= 0 ? 'text-emerald-500' : 'text-rose-500'} font-bold">
+              <span>Total Entradas Líquidas:</span>
+              <b>${formatCurrency(totalInflowMonth, baseCurrency, false)}</b>
+            </div>`;
+          }
+          return str;
+        }
+      },
+      legend: { 
+        data: ['Receitas', 'Despesas', 'Aportes (Invest.)', 'Rendimentos', 'Média Receitas (Total)', 'Média Despesas'], 
+        textStyle: { color: textColor }, 
+        bottom: 0,
+        itemGap: 10
+      },
       grid: { top: 20, right: 20, bottom: 85, left: 45, containLabel: true },
       xAxis: { type: 'category', data: months, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } }, axisLabel: { color: textColor, formatter: (val: number) => `${(val / 1000).toFixed(0)}k` } },
       series: [
-        { name: 'Receitas', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: monthlyIncome.map(v => Number(v.toFixed(2))) },
+        { name: 'Receitas', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: monthlyGeneralIncome.map(v => Number(v.toFixed(2))) },
         { name: 'Despesas', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: monthlyExpense.map(v => Number(v.toFixed(2))) },
-        { name: 'Investimentos', type: 'bar', itemStyle: { color: '#F59E0B', borderRadius: [4, 4, 0, 0] }, data: monthlyInvestment.map(v => Number(v.toFixed(2))) },
-        { name: 'Média Receitas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(chartTimeframe).fill(avgIncome).map(v => Number(v.toFixed(2))) },
-        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) },
-        { name: 'Média Invest.', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#D97706' }, data: new Array(chartTimeframe).fill(avgInvestment).map(v => Number(v.toFixed(2))) }
+        { name: 'Aportes (Invest.)', type: 'bar', itemStyle: { color: '#F59E0B', borderRadius: [4, 4, 0, 0] }, data: monthlyInvestment.map(v => Number(Math.max(0, v).toFixed(2))) },
+        { name: 'Rendimentos', type: 'bar', itemStyle: { color: '#8B5CF6', borderRadius: [4, 4, 0, 0] }, data: monthlyYields.map(v => Number(v.toFixed(2))) },
+        { name: 'Média Receitas (Total)', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(chartTimeframe).fill(avgTotalIncome).map(v => Number(v.toFixed(2))) },
+        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) }
       ]
     };
   }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
@@ -375,37 +454,94 @@ export const Dashboard: React.FC = () => {
     allTransactions.forEach(tx => {
       const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
       const txDate = new Date(dateStr);
-      const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+      const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths < chartTimeframe) {
         const acc = accounts.find(a => a.id === tx.accountId);
-        const curr = acc ? acc.currency : 'BRL';
-        const baseAmount = convertCurrency(tx.amount, curr, baseCurrency, quotes);
+        const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
+        const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
         if (tx.type === 'income') {
-          incomeByCategory[tx.category] = (incomeByCategory[tx.category] || 0) + baseAmount;
+          if (tx.category !== 'Saque de Investimento') {
+            incomeByCategory[tx.category] = (incomeByCategory[tx.category] || 0) + baseAmount;
+          }
         } else if (tx.type === 'expense' && tx.category !== 'Investimentos') {
           expenseByCategory[tx.category] = (expenseByCategory[tx.category] || 0) + baseAmount;
         }
       }
     });
 
-    const incomeData = Object.entries(incomeByCategory).map(([name, value]) => ({ name, value: Number(value.toFixed(2)) })).sort((a,b)=>b.value-a.value);
-    const expenseData = Object.entries(expenseByCategory).map(([name, value]) => ({ name, value: Number(value.toFixed(2)) })).sort((a,b)=>b.value-a.value);
+    const incomeData = Object.entries(incomeByCategory)
+      .map(([name, value]) => ({ 
+        name, 
+        value: Number(value.toFixed(2)),
+        ...(name === 'Rendimentos' || name === 'Rendimentos DeFi' || name === 'Rendimentos de Pools' ? { itemStyle: { color: '#8B5CF6' } } : {})
+      }))
+      .sort((a,b) => b.value - a.value);
+
+    const expenseData = Object.entries(expenseByCategory)
+      .map(([name, value]) => ({ name, value: Number(value.toFixed(2)) }))
+      .sort((a,b) => b.value - a.value);
 
     const basePieConfig = {
       backgroundColor: 'transparent',
-      tooltip: { trigger: 'item', formatter: '{b}: <b>{c}</b> ({d}%)' },
-      legend: { show: false }
+      tooltip: { 
+        trigger: 'item', 
+        formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
+        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        borderColor: isDark ? '#374151' : '#E5E7EB',
+        textStyle: { color: textColor }
+      },
+      legend: { 
+        orient: 'horizontal' as const,
+        bottom: 0,
+        type: 'scroll' as const,
+        textStyle: { color: textColor, fontSize: 10 },
+        icon: 'circle',
+        itemGap: 8
+      }
     };
 
     return {
       income: {
         ...basePieConfig,
-        series: [{ type: 'pie', radius: ['45%', '75%'], center: ['50%', '50%'], itemStyle: { borderRadius: 4, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, label: { show: false }, data: incomeData.length ? incomeData : [{name: 'Sem Dados', value: 0}] }]
+        series: [{ 
+          type: 'pie', 
+          radius: ['42%', '72%'], 
+          center: ['50%', '42%'], 
+          itemStyle: { borderRadius: 6, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, 
+          label: { show: false }, 
+          labelLine: { show: false },
+          emphasis: {
+            label: {
+              show: true,
+              fontSize: 13,
+              fontWeight: 'bold',
+              color: textColor
+            }
+          },
+          data: incomeData.length ? incomeData : [{name: 'Sem Dados', value: 0}] 
+        }]
       },
       expense: {
         ...basePieConfig,
-        series: [{ type: 'pie', radius: ['45%', '75%'], center: ['50%', '50%'], itemStyle: { borderRadius: 4, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, label: { show: false }, data: expenseData.length ? expenseData : [{name: 'Sem Dados', value: 0}] }]
+        series: [{ 
+          type: 'pie', 
+          radius: ['42%', '72%'], 
+          center: ['50%', '42%'], 
+          itemStyle: { borderRadius: 6, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, 
+          label: { show: false }, 
+          labelLine: { show: false },
+          emphasis: {
+            label: {
+              show: true,
+              fontSize: 13,
+              fontWeight: 'bold',
+              color: textColor
+            }
+          },
+          data: expenseData.length ? expenseData : [{name: 'Sem Dados', value: 0}] 
+        }]
       }
     };
   }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
@@ -565,7 +701,9 @@ export const Dashboard: React.FC = () => {
               <h3 className="text-base font-bold text-gray-900 dark:text-white flex items-center gap-2">
                 <Coins className="w-5 h-5 text-purple-400" /> Módulo DeFi & Pools
               </h3>
-              <Badge variant="gold" className="text-[10px]">APR até 88%</Badge>
+              <Badge variant="gold" className="text-[10px]">
+                {defiPools.length > 0 ? `APR Médio ${avgPoolApr.toFixed(1)}%` : 'Sem Pools'}
+              </Badge>
             </div>
             <p className="text-xs text-gray-600 dark:text-gray-300 leading-relaxed mb-4">
               Gerencie posições de liquidez em <strong>Uniswap V3</strong> e <strong>Raydium</strong>. Nosso motor calcula o <em>Impermanent Loss</em> e projeta retornos de staking em tempo real.
@@ -574,11 +712,15 @@ export const Dashboard: React.FC = () => {
             <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/20 mb-4 space-y-2">
               <div className="flex justify-between text-xs">
                 <span className="text-gray-400">Total em Pools (USD):</span>
-                <span className="font-bold text-purple-300">{privacyMode ? '$ •••••' : '$ 11,072.50'}</span>
+                <span className="font-bold text-purple-300">{formatCurrency(totalPoolsStakedUSD, 'USD', privacyMode)}</span>
               </div>
               <div className="flex justify-between text-xs">
-                <span className="text-gray-400">Recompensas Acumuladas:</span>
-                <span className="font-bold text-emerald-400">+ {privacyMode ? '$ •••' : '$ 453.10'}</span>
+                <span className="text-gray-400">Recompensas Pendentes:</span>
+                <span className="font-bold text-emerald-400">+ {formatCurrency(totalPoolsPendingUSD, 'USD', privacyMode)}</span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-400">Total Colhido (Ganhos):</span>
+                <span className="font-bold text-amber-400">{formatCurrency(totalPoolsHarvestedUSD, 'USD', privacyMode)}</span>
               </div>
             </div>
           </div>
@@ -703,30 +845,36 @@ export const Dashboard: React.FC = () => {
               </thead>
               <tbody className="divide-y divide-gray-200/40 dark:divide-gray-800/50">
                 {recentTransactions.map((tx) => {
-                  const isIncome = tx.type === 'income';
+                  const isIncome = tx.type === 'income' && tx.category !== 'Saque de Investimento';
+                  const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
                   const isTransfer = tx.type === 'transfer';
                   const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
+                  const isDeFiYield = isYieldTransaction(tx);
                   const account = accounts.find(a => a.id === tx.accountId);
-                  const curr = account ? account.currency : 'BRL';
+                  const curr = (tx.cryptoToken as Currency) || (account ? account.currency : 'BRL');
                   
                   return (
                     <tr key={tx.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
                       <td className="py-3.5 pr-4 whitespace-nowrap">
                         <div className="flex items-center gap-2.5">
                           <div className={`p-2 rounded-xl ${
-                            isIncome 
+                            isDeFiYield
+                              ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
+                              : isPrincipalWithdrawal
+                              ? 'bg-sky-500/15 text-sky-500 border border-sky-500/30'
+                              : isIncome 
                               ? 'bg-emerald-500/10 text-emerald-500' 
                               : isTransfer 
                               ? 'bg-blue-500/10 text-blue-500' 
                               : isInvestment
-                              ? 'bg-amber-500/10 text-amber-500'
+                              ? 'bg-amber-500/10 text-amber-500' 
                               : 'bg-rose-500/10 text-rose-500'
                           }`}>
-                            {isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                            {isDeFiYield ? <Sparkles className="w-4 h-4" /> : isPrincipalWithdrawal ? <ArrowDownLeft className="w-4 h-4" /> : isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
                           </div>
                           <div>
                             <p className="font-semibold text-gray-800 dark:text-gray-200 text-xs uppercase">
-                              {isIncome ? 'Entrada' : isTransfer ? 'Transferência' : isInvestment ? 'Investimento' : 'Saída'}
+                              {isDeFiYield ? 'Rendimento' : isPrincipalWithdrawal ? 'Resgate' : isIncome ? 'Entrada' : isTransfer ? 'Transferência' : isInvestment ? 'Investimento' : 'Saída'}
                             </p>
                             <p className="text-[11px] text-gray-400">{formatDate(tx.date)}</p>
                           </div>
@@ -737,13 +885,13 @@ export const Dashboard: React.FC = () => {
                         <p className="text-xs text-gray-400">{account ? account.name : 'Conta Geral'}</p>
                       </td>
                       <td className="py-3.5 pr-4">
-                        <Badge variant={isIncome ? 'success' : isTransfer ? 'info' : isInvestment ? 'warning' : 'default'}>
+                        <Badge variant={isDeFiYield ? 'purple' : isPrincipalWithdrawal ? 'info' : isIncome ? 'success' : isTransfer ? 'info' : isInvestment ? 'warning' : 'default'}>
                           {tx.category}
                         </Badge>
                       </td>
                       <td className="py-3.5 text-right font-bold whitespace-nowrap">
-                        <span className={isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'}>
-                          {isIncome ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(tx.amount, curr, privacyMode)}
+                        <span className={isDeFiYield ? (tx.amount < 0 ? 'text-rose-500 font-extrabold' : 'text-purple-400 font-extrabold') : isPrincipalWithdrawal ? 'text-sky-500 font-extrabold' : isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'}>
+                          {isDeFiYield ? (tx.amount < 0 ? '- ' : '+ ') : (isIncome || isPrincipalWithdrawal) ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(Math.abs(tx.amount), curr, privacyMode)}
                         </span>
                       </td>
                     </tr>

@@ -1,9 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { addData, updateData, deleteData } from '@/services/db';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import { useAppStore } from '@/store/useAppStore';
-import type { Transaction, TransactionType } from '@/types';
-import { formatCurrency, formatDate } from '@/utils/formatters';
+import type { Transaction, TransactionType, Currency } from '@/types';
+import { formatCurrency, formatDate, getLocalDateString, isYieldTransaction } from '@/utils/formatters';
 import { convertCurrency } from '@/services/api';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
@@ -23,7 +23,7 @@ import {
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeftRight, Plus, Search, Trash2, ArrowUpRight, ArrowDownRight, ChevronLeft, ChevronRight, ArrowUpDown, Download, TrendingUp, Edit2 } from 'lucide-react';
+import { ArrowLeftRight, Plus, Search, Trash2, ArrowUpRight, ArrowDownRight, ArrowDownLeft, ChevronLeft, ChevronRight, ArrowUpDown, Download, TrendingUp, TrendingDown, Edit2, Sparkles } from 'lucide-react';
 
 const transactionSchema = z.object({
   type: z.enum(['income', 'expense', 'transfer']),
@@ -75,7 +75,13 @@ export const TransactionsView: React.FC = () => {
     e.preventDefault();
     if (!txToEdit || !newCategory.trim()) return;
     try {
-      await updateData('transactions', txToEdit.id, { category: newCategory.trim() });
+      const isYield = isYieldTransaction({ category: newCategory.trim() });
+      const updatePayload: any = { category: newCategory.trim() };
+      // Se transformou em Rendimento de Pool e era expense/transfer, ajusta tipo para income
+      if (isYield && txToEdit.type !== 'income') {
+        updatePayload.type = 'income';
+      }
+      await updateData('transactions', txToEdit.id, updatePayload);
       setIsEditCategoryModalOpen(false);
       setTxToEdit(null);
     } catch (err) {
@@ -84,9 +90,40 @@ export const TransactionsView: React.FC = () => {
     }
   };
 
+  // Migração e garantia automática de categorias de coletas passadas
+  useEffect(() => {
+    if (!transactions.length) return;
+    transactions.forEach(async (tx: any) => {
+      const desc = (tx.description || '').toLowerCase();
+      const isLegacyHarvest = (desc.includes('harvest') || desc.includes('colheita') || desc.includes('coleta de pool')) &&
+        tx.category !== 'Rendimentos';
+      
+      if (isLegacyHarvest) {
+        try {
+          await updateData('transactions', tx.id, { 
+            category: 'Rendimentos',
+            type: 'income'
+          });
+        } catch (err) {
+          console.error('Erro ao atualizar categoria de coleta legada:', err);
+        }
+      }
+    });
+  }, [transactions]);
+
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx: any) => {
-      const matchType = filterType ? tx.type === filterType : true;
+      let matchType = true;
+      if (filterType === 'yield') {
+        matchType = isYieldTransaction(tx);
+      } else if (filterType === 'withdrawal') {
+        matchType = tx.category === 'Saque de Investimento';
+      } else if (filterType === 'income') {
+        matchType = tx.type === 'income' && !isYieldTransaction(tx) && tx.category !== 'Saque de Investimento';
+      } else if (filterType) {
+        matchType = tx.type === filterType;
+      }
+
       const matchCategory = filterCategory ? tx.category === filterCategory : true;
       const matchAccount = filterAccount 
         ? (tx.accountId?.toString() === filterAccount || tx.destinationAccountId?.toString() === filterAccount)
@@ -107,7 +144,7 @@ export const TransactionsView: React.FC = () => {
       destinationCryptoToken: 'USDC',
       category: 'Mercado',
       description: '',
-      date: new Date().toISOString().split('T')[0]
+      date: getLocalDateString()
     }
   });
 
@@ -128,8 +165,16 @@ export const TransactionsView: React.FC = () => {
       return [{ value: 'Transferência', label: 'Transferência' }];
     }
     const filtered = categories.filter((c: any) => c.type === selectedType || c.type === 'both');
-    return filtered.length > 0 
-      ? filtered.map((c: any) => ({ value: c.name, label: c.name }))
+    const opts = filtered.map((c: any) => ({ value: c.name, label: c.name }));
+    if (selectedType === 'income') {
+      opts.push({ value: 'Rendimentos', label: 'Rendimentos (Dividendos, Pools e Ganhos)' });
+      opts.push({ value: 'Saque de Investimento', label: 'Saque de Investimento (Retorno de Principal)' });
+    } else if (selectedType === 'expense') {
+      opts.push({ value: 'Investimentos', label: 'Investimentos (Aporte)' });
+    }
+    const uniqueOpts = Array.from(new Map(opts.map(item => [item.value, item])).values());
+    return uniqueOpts.length > 0 
+      ? uniqueOpts
       : [{ value: 'Outros', label: 'Outros (Cadastre em Categorias)' }];
   }, [categories, selectedType]);
 
@@ -140,7 +185,9 @@ export const TransactionsView: React.FC = () => {
     }
     const filtered = categories.filter((c: any) => c.type === txToEdit.type || c.type === 'both');
     const opts = filtered.map((c: any) => ({ value: c.name, label: c.name }));
+    opts.push({ value: 'Rendimentos', label: 'Rendimentos (Dividendos, Pools e Ganhos)' });
     opts.push({ value: 'Investimentos', label: 'Investimentos (Aporte)' });
+    opts.push({ value: 'Saque de Investimento', label: 'Saque de Investimento (Retorno de Principal)' });
     
     // Remover duplicatas
     const uniqueOpts = Array.from(new Map(opts.map(item => [item.value, item])).values());
@@ -359,7 +406,25 @@ export const TransactionsView: React.FC = () => {
       header: 'Tipo',
       cell: ({ row, getValue }: any) => {
         const t = getValue() as TransactionType;
-        const isInvestment = t === 'expense' && row.original.category === 'Investimentos';
+        const tx = row.original;
+        const isDeFiYield = isYieldTransaction(tx);
+        const isInvestment = t === 'expense' && tx.category === 'Investimentos';
+        const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
+        if (isDeFiYield) {
+          const isNegative = tx.amount < 0;
+          return (
+            <Badge variant={isNegative ? 'danger' : 'purple'} className="flex gap-1.5 items-center font-bold px-2.5 py-1 text-xs">
+              <Sparkles className="w-3.5 h-3.5 text-purple-500 dark:text-purple-400 animate-pulse" /> {isNegative ? 'Rendimento Negativo' : 'Rendimento'}
+            </Badge>
+          );
+        }
+        if (isPrincipalWithdrawal) {
+          return (
+            <Badge variant="info" className="flex gap-1 items-center font-bold px-2.5 py-1 text-xs">
+              <ArrowDownLeft className="w-3.5 h-3.5 text-blue-500" /> Resgate
+            </Badge>
+          );
+        }
         if (t === 'income') return <Badge variant="success" className="flex gap-1 items-center"><ArrowUpRight className="w-3 h-3" /> Entrada</Badge>;
         if (t === 'transfer') return <Badge variant="info">Transferência</Badge>;
         if (isInvestment) return <Badge variant="warning" className="flex gap-1 items-center"><TrendingUp className="w-3 h-3" /> Investimento</Badge>;
@@ -387,7 +452,26 @@ export const TransactionsView: React.FC = () => {
     {
       accessorKey: 'category',
       header: 'Categoria',
-      cell: ({ getValue }: any) => <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700">{getValue() as string}</span>,
+      cell: ({ row, getValue }: any) => {
+        const cat = getValue() as string;
+        const isDeFiYield = isYieldTransaction(row.original);
+        const isPrincipalWithdrawal = row.original.category === 'Saque de Investimento';
+        if (isDeFiYield) {
+          return (
+            <Badge variant="purple" className="font-semibold px-2.5 py-1">
+              {cat}
+            </Badge>
+          );
+        }
+        if (isPrincipalWithdrawal) {
+          return (
+            <Badge variant="info" className="font-semibold px-2.5 py-1">
+              {cat}
+            </Badge>
+          );
+        }
+        return <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200/60 dark:border-gray-700">{cat}</span>;
+      }
     },
     {
       accessorKey: 'amount',
@@ -404,15 +488,29 @@ export const TransactionsView: React.FC = () => {
       cell: ({ row }: any) => {
         const tx = row.original;
         const acc = accounts.find(a => a.id === tx.accountId);
-        const curr = acc ? acc.currency : 'BRL';
-        const isInc = tx.type === 'income';
+        const curr = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
+        const isDeFiYield = isYieldTransaction(tx);
+        const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
+        const isInc = tx.type === 'income' || isDeFiYield;
         const isTrans = tx.type === 'transfer';
         const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
+        const isNegative = tx.amount < 0;
+        const absAmount = Math.abs(tx.amount);
 
         return (
           <div className="text-right font-extrabold font-mono text-sm">
-            <span className={isInc ? 'text-emerald-500' : isTrans ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-900 dark:text-gray-100'}>
-              {isInc ? '+ ' : isTrans ? '≈ ' : '- '}{formatCurrency(tx.amount, curr, privacyMode)}
+            <span className={
+              isDeFiYield 
+                ? (isNegative ? 'text-rose-500 font-extrabold' : 'text-purple-600 dark:text-purple-400 font-extrabold drop-shadow-sm') 
+                : isPrincipalWithdrawal
+                ? 'text-sky-600 dark:text-sky-400 font-extrabold'
+                : isInc 
+                ? (isNegative ? 'text-rose-500' : 'text-emerald-500') 
+                : isTrans ? 'text-blue-500' 
+                : isInvestment ? 'text-amber-500' 
+                : 'text-gray-900 dark:text-gray-100'
+            }>
+              {isNegative ? '- ' : (isInc || isPrincipalWithdrawal) ? '+ ' : isTrans ? '≈ ' : '- '}{formatCurrency(absAmount, curr, privacyMode)}
             </span>
           </div>
         );
@@ -523,7 +621,9 @@ export const TransactionsView: React.FC = () => {
               onChange={(e) => setFilterType(e.target.value)}
               options={[
                 { value: '', label: 'Todos os Tipos' },
-                { value: 'income', label: 'Entradas' },
+                { value: 'yield', label: 'Rendimentos' },
+                { value: 'withdrawal', label: 'Resgates (Investimento)' },
+                { value: 'income', label: 'Entradas (Receitas Gerais)' },
                 { value: 'expense', label: 'Saídas' },
                 { value: 'transfer', label: 'Transferências' }
               ]}
@@ -765,7 +865,7 @@ export const TransactionsView: React.FC = () => {
       <Modal isOpen={isEditCategoryModalOpen} onClose={() => setIsEditCategoryModalOpen(false)} title="Alterar Categoria">
         <form onSubmit={handleSaveCategory} className="space-y-4">
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            Selecione a nova categoria para este lançamento. Para transformá-lo em um aporte e separá-lo das suas despesas, escolha <strong>Investimentos</strong>.
+            Selecione a nova categoria para este lançamento. Para transformá-lo em rendimento (pool, dividendo ou ganho), escolha <strong>Rendimentos</strong>. Para transformá-lo em aporte, escolha <strong>Investimentos</strong>.
           </p>
           <Select 
             label="Categoria"

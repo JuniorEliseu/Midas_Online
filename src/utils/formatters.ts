@@ -88,3 +88,60 @@ export function formatCompactNumber(value: number, privacyMode: boolean = false)
   }
   return value.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 }
+
+export function getLocalDateString(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function isYieldTransaction(tx: { category?: string; description?: string; type?: string }): boolean {
+  if (!tx) return false;
+  const cat = (tx.category || '').toLowerCase().trim();
+  const desc = (tx.description || '').toLowerCase().trim();
+
+  // Nomes explícitos de categoria de rendimento (DeFi, Pools, Proventos e Tradicionais)
+  if (
+    cat === 'rendimentos' ||
+    cat === 'rendimento' ||
+    cat === 'rendimentos de pools' ||
+    cat === 'rendimento de pool' ||
+    cat === 'rendimentos defi' ||
+    cat === 'rendimento defi' ||
+    cat === 'proventos de investimentos' ||
+    cat === 'proventos' ||
+    cat === 'dividendos' ||
+    cat === 'coleta de pool' ||
+    cat === 'coleta de pools'
+  ) {
+    return true;
+  }
+
+  // Categoria ampla contendo termos de rendimento, pool, provento ou dividendos (exceto aporte puro 'Investimentos')
+  if (
+    cat !== 'investimentos' && cat !== 'saque de investimento' &&
+    (cat.includes('rendimento') || cat.includes('pool') || cat.includes('harvest') || cat.includes('provento') || cat.includes('dividendo'))
+  ) {
+    return true;
+  }
+
+  // Descrições de colheita/harvest, proventos/dividendos ou lucros/prejuízos de encerramento
+  if (
+    desc.startsWith('harvest') ||
+    desc.includes('harvest de') ||
+    desc.includes('colheita de') ||
+    desc.includes('coleta de pool') ||
+    desc.startsWith('coleta') ||
+    desc.includes('proventos') ||
+    desc.includes('dividendos') ||
+    desc.includes('rendimento (lucro') ||
+    desc.includes('rendimento negativo (prejuízo') ||
+    desc.includes('lucro no encerramento') ||
+    desc.includes('prejuízo no encerramento')
+  ) {
+    return true;
+  }
+
+  return false;
+}
