@@ -24,7 +24,18 @@ export const Dashboard: React.FC = () => {
   const investments = investmentsData || [];
   const defiPools = defiPoolsData || [];
   const allTransactions = transactionsData || [];
-  const recentTransactions = allTransactions.slice(0, 5);
+  const sortedTransactions = useMemo(() => {
+    return [...allTransactions].sort((a: any, b: any) => {
+      const dateA = a.date || '';
+      const dateB = b.date || '';
+      const dateCmp = dateB.localeCompare(dateA);
+      if (dateCmp !== 0) return dateCmp;
+      const createdA = a.createdAt || '';
+      const createdB = b.createdAt || '';
+      return createdB.localeCompare(createdA);
+    });
+  }, [allTransactions]);
+  const recentTransactions = useMemo(() => sortedTransactions.slice(0, 5), [sortedTransactions]);
   const goals = goalsData || [];
 
   // Métricas Consolidadas de Pools DeFi (Valores Reais em tempo real)
@@ -216,7 +227,7 @@ export const Dashboard: React.FC = () => {
       const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths <= 11) {
         const index = 11 - diffMonths;
-        const acc = accounts.find(a => a.id === tx.accountId);
+        const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
@@ -363,7 +374,7 @@ export const Dashboard: React.FC = () => {
       const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths < chartTimeframe) {
         const index = (chartTimeframe - 1) - diffMonths;
-        const acc = accounts.find(a => a.id === tx.accountId);
+        const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
@@ -457,7 +468,7 @@ export const Dashboard: React.FC = () => {
       const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       const diffMonths = rawDiff < 0 ? 0 : rawDiff;
       if (diffMonths >= 0 && diffMonths < chartTimeframe) {
-        const acc = accounts.find(a => a.id === tx.accountId);
+        const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
         
@@ -850,7 +861,7 @@ export const Dashboard: React.FC = () => {
                   const isTransfer = tx.type === 'transfer';
                   const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
                   const isDeFiYield = isYieldTransaction(tx);
-                  const account = accounts.find(a => a.id === tx.accountId);
+                  const account = accounts.find(a => String(a.id) === String(tx.accountId));
                   const curr = (tx.cryptoToken as Currency) || (account ? account.currency : 'BRL');
                   
                   return (

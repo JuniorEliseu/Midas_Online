@@ -60,6 +60,8 @@ export const InvestmentsView: React.FC = () => {
   const [itemToClose, setItemToClose] = useState<any>(null);
   const [closeRetrievedAmount, setCloseRetrievedAmount] = useState('');
   const [closeTargetAccountId, setCloseTargetAccountId] = useState('');
+  const [isClosingInv, setIsClosingInv] = useState(false);
+  const [isClosingPool, setIsClosingPool] = useState(false);
 
   // Modal de Aporte Rápido
   const [fastActionModalOpen, setFastActionModalOpen] = useState(false);
@@ -150,6 +152,7 @@ export const InvestmentsView: React.FC = () => {
       currentPrice: isNaN(curr) ? 0 : curr,
       currency: data.currency as Currency,
       yieldPercentage: isNaN(yld) ? 0 : yld,
+      accountId: data.accountId || null,
       purchaseDate: data.purchaseDate || new Date().toISOString().split('T')[0]
     });
 
@@ -324,7 +327,8 @@ export const InvestmentsView: React.FC = () => {
     const inv = investments.find((i: any) => i.id === id);
     if (inv) {
       setItemToClose(inv);
-      setCloseTargetAccountId('');
+      const defaultAcc = inv.accountId ? String(inv.accountId) : (accounts.length > 0 ? String(accounts[0].id) : '');
+      setCloseTargetAccountId(defaultAcc);
       setCloseRetrievedAmount('');
       setCloseInvModalOpen(true);
     }
@@ -335,7 +339,8 @@ export const InvestmentsView: React.FC = () => {
     const pool = defiPools.find((p: any) => p.id === id);
     if (pool) {
       setItemToClose(pool);
-      setCloseTargetAccountId('');
+      const defaultAcc = pool.accountId ? String(pool.accountId) : (accounts.length > 0 ? String(accounts[0].id) : '');
+      setCloseTargetAccountId(defaultAcc);
       setCloseRetrievedAmount('');
       setClosePoolModalOpen(true);
     }
@@ -345,137 +350,169 @@ export const InvestmentsView: React.FC = () => {
     e.preventDefault();
     if (!itemToClose) return;
 
-    if (closeTargetAccountId) {
-      const retrievedAmount = parseFloat(closeRetrievedAmount.replace(',', '.'));
-      if (!isNaN(retrievedAmount) && retrievedAmount >= 0) {
-        const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
-        if (acc) {
-          // Custo aportado original (quantidade * preço médio) na moeda do ativo
-          const originalCost = (itemToClose.quantity || 0) * (itemToClose.averagePrice || 0);
-          const netYield = retrievedAmount - originalCost;
+    setIsClosingInv(true);
+    try {
+      if (closeTargetAccountId) {
+        const retrievedAmount = parseFloat(closeRetrievedAmount.replace(',', '.'));
+        if (!isNaN(retrievedAmount) && retrievedAmount >= 0) {
+          const acc = accounts.find((a: any) => String(a.id) === String(closeTargetAccountId));
+          if (acc) {
+            // Preço unitário original de compra (suporta purchasePrice, averagePrice ou buyPrice)
+            const unitPrice = itemToClose.purchasePrice ?? itemToClose.averagePrice ?? itemToClose.buyPrice ?? 0;
+            // Custo aportado original (quantidade * preço de compra) na moeda do ativo
+            const originalCost = (itemToClose.quantity || 0) * unitPrice;
+            const netYield = retrievedAmount - originalCost;
 
-          // Conversão para a moeda da conta de destino
-          const retrievedInAccCurrency = convertCurrency(retrievedAmount, itemToClose.currency, acc.currency, quotes);
-          const originalCostInAccCurrency = convertCurrency(originalCost, itemToClose.currency, acc.currency, quotes);
-          const netYieldInAccCurrency = convertCurrency(netYield, itemToClose.currency, acc.currency, quotes);
+            // Conversão para a moeda da conta de destino
+            const retrievedInAccCurrency = convertCurrency(retrievedAmount, itemToClose.currency, acc.currency, quotes);
+            const originalCostInAccCurrency = convertCurrency(originalCost, itemToClose.currency, acc.currency, quotes);
+            const netYieldInAccCurrency = convertCurrency(netYield, itemToClose.currency, acc.currency, quotes);
 
-          // 1. Atualiza o saldo da conta de destino com o total resgatado
-          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + retrievedInAccCurrency });
+            const safeRetrieved = Number(retrievedInAccCurrency.toFixed(2));
+            const safeCost = Number(originalCostInAccCurrency.toFixed(2));
+            const safeYield = Number(netYieldInAccCurrency.toFixed(2));
 
-          // 2. Registra o retorno do principal aportado
-          await addData('transactions', {
-            type: 'income',
-            accountId: acc.id,
-            amount: originalCostInAccCurrency,
-            category: 'Saque de Investimento',
-            description: `Resgate de Principal - ${itemToClose.ticker || itemToClose.name}`,
-            date: getLocalDateString()
-          });
+            // 1. Atualiza o saldo da conta de destino com o total resgatado
+            await updateData('accounts', acc.id, { initialBalance: Number((acc.initialBalance + safeRetrieved).toFixed(2)) });
 
-          // 3. Registra a diferença (lucro positivo ou prejuízo negativo) como Rendimentos
-          if (Math.abs(netYieldInAccCurrency) > 0.0001) {
-            await addData('transactions', {
-              type: 'income',
-              accountId: acc.id,
-              amount: netYieldInAccCurrency,
-              category: 'Rendimentos',
-              description: netYield >= 0 
-                ? `Rendimento (Lucro no Encerramento) - ${itemToClose.ticker || itemToClose.name}` 
-                : `Rendimento Negativo (Prejuízo no Encerramento) - ${itemToClose.ticker || itemToClose.name}`,
-              date: getLocalDateString()
-            });
+            // 2. Registra o retorno do principal aportado (Saque de Investimento)
+            if (safeCost > 0.0001) {
+              await addData('transactions', {
+                type: 'income',
+                accountId: String(acc.id),
+                amount: safeCost,
+                category: 'Saque de Investimento',
+                description: `Resgate de Principal - ${itemToClose.ticker || itemToClose.name}`,
+                date: getLocalDateString()
+              });
+            }
+
+            // 3. Registra a diferença (lucro positivo ou prejuízo negativo) como Rendimentos
+            if (Math.abs(safeYield) > 0.0001) {
+              await addData('transactions', {
+                type: 'income',
+                accountId: String(acc.id),
+                amount: safeYield,
+                category: 'Rendimentos',
+                description: safeYield >= 0 
+                  ? `Rendimento (Lucro no Encerramento) - ${itemToClose.ticker || itemToClose.name}` 
+                  : `Rendimento Negativo (Prejuízo no Encerramento) - ${itemToClose.ticker || itemToClose.name}`,
+                date: getLocalDateString()
+              });
+            }
           }
         }
       }
+      await deleteData('investments', itemToClose.id);
+      setCloseInvModalOpen(false);
+      setItemToClose(null);
+    } catch (err: any) {
+      console.error('Erro ao encerrar posição:', err);
+      alert('Ocorreu um erro ao encerrar o investimento: ' + (err?.message || err));
+    } finally {
+      setIsClosingInv(false);
     }
-    await deleteData('investments', itemToClose.id);
-    setCloseInvModalOpen(false);
-    setItemToClose(null);
   };
 
   const handleConfirmClosePool = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!itemToClose) return;
 
-    if (closeTargetAccountId) {
-      const retrievedAmountUSD = parseFloat(closeRetrievedAmount.replace(',', '.'));
-      if (!isNaN(retrievedAmountUSD) && retrievedAmountUSD >= 0) {
-        const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
-        if (acc) {
-          const originalStakedUSD = itemToClose.stakedTotalValueUSD || 0;
-          const netYieldUSD = retrievedAmountUSD - originalStakedUSD;
+    setIsClosingPool(true);
+    try {
+      if (closeTargetAccountId) {
+        const retrievedAmountUSD = parseFloat(closeRetrievedAmount.replace(',', '.'));
+        if (!isNaN(retrievedAmountUSD) && retrievedAmountUSD >= 0) {
+          const acc = accounts.find((a: any) => String(a.id) === String(closeTargetAccountId));
+          if (acc) {
+            const originalStakedUSD = itemToClose.stakedTotalValueUSD || 0;
+            const netYieldUSD = retrievedAmountUSD - originalStakedUSD;
 
-          if (acc.type === 'cripto') {
-            const newB = { ...acc.cryptoBalances };
-            newB.USDC = (newB.USDC || 0) + retrievedAmountUSD;
-            const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
-                            (newB.ETH * (quotes.ETH / quotes.USDC)) +
-                            (newB.SOL * (quotes.SOL / quotes.USDC)) +
-                            newB.USDC;
-            await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+            if (acc.type === 'cripto') {
+              const newB = { ...acc.cryptoBalances };
+              newB.USDC = Number(((newB.USDC || 0) + retrievedAmountUSD).toFixed(2));
+              const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                              (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                              (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                              newB.USDC;
+              await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: Number(newUSDC.toFixed(2)) });
 
-            // Principal
-            await addData('transactions', {
-              type: 'income',
-              accountId: acc.id,
-              amount: originalStakedUSD,
-              cryptoToken: 'USDC',
-              category: 'Saque de Investimento',
-              description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
-              date: getLocalDateString()
-            });
+              // Principal
+              if (originalStakedUSD > 0.0001) {
+                await addData('transactions', {
+                  type: 'income',
+                  accountId: String(acc.id),
+                  amount: Number(originalStakedUSD.toFixed(2)),
+                  cryptoToken: 'USDC',
+                  category: 'Saque de Investimento',
+                  description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
+                  date: getLocalDateString()
+                });
+              }
 
-            // Diferença (Rendimento positivo ou negativo)
-            if (Math.abs(netYieldUSD) > 0.0001) {
-              await addData('transactions', {
-                type: 'income',
-                accountId: acc.id,
-                amount: netYieldUSD,
-                cryptoToken: 'USDC',
-                category: 'Rendimentos',
-                description: netYieldUSD >= 0
-                  ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
-                  : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
-                date: getLocalDateString()
-              });
-            }
-          } else {
-            const retrievedInAccCurrency = convertCurrency(retrievedAmountUSD, 'USD', acc.currency, quotes);
-            const originalInAccCurrency = convertCurrency(originalStakedUSD, 'USD', acc.currency, quotes);
-            const netYieldInAccCurrency = convertCurrency(netYieldUSD, 'USD', acc.currency, quotes);
+              // Diferença (Rendimento positivo ou negativo)
+              if (Math.abs(netYieldUSD) > 0.0001) {
+                await addData('transactions', {
+                  type: 'income',
+                  accountId: String(acc.id),
+                  amount: Number(netYieldUSD.toFixed(2)),
+                  cryptoToken: 'USDC',
+                  category: 'Rendimentos',
+                  description: netYieldUSD >= 0
+                    ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
+                    : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
+                  date: getLocalDateString()
+                });
+              }
+            } else {
+              const retrievedInAccCurrency = convertCurrency(retrievedAmountUSD, 'USD', acc.currency, quotes);
+              const originalInAccCurrency = convertCurrency(originalStakedUSD, 'USD', acc.currency, quotes);
+              const netYieldInAccCurrency = convertCurrency(netYieldUSD, 'USD', acc.currency, quotes);
 
-            await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + retrievedInAccCurrency });
+              const safeRetrieved = Number(retrievedInAccCurrency.toFixed(2));
+              const safeCost = Number(originalInAccCurrency.toFixed(2));
+              const safeYield = Number(netYieldInAccCurrency.toFixed(2));
 
-            // Principal
-            await addData('transactions', {
-              type: 'income',
-              accountId: acc.id,
-              amount: originalInAccCurrency,
-              category: 'Saque de Investimento',
-              description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
-              date: getLocalDateString()
-            });
+              await updateData('accounts', acc.id, { initialBalance: Number((acc.initialBalance + safeRetrieved).toFixed(2)) });
 
-            // Diferença (Rendimento positivo ou negativo)
-            if (Math.abs(netYieldInAccCurrency) > 0.0001) {
-              await addData('transactions', {
-                type: 'income',
-                accountId: acc.id,
-                amount: netYieldInAccCurrency,
-                category: 'Rendimentos',
-                description: netYieldUSD >= 0
-                  ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
-                  : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
-                date: getLocalDateString()
-              });
+              // Principal
+              if (safeCost > 0.0001) {
+                await addData('transactions', {
+                  type: 'income',
+                  accountId: String(acc.id),
+                  amount: safeCost,
+                  category: 'Saque de Investimento',
+                  description: `Resgate de Principal - Pool ${itemToClose.protocol}`,
+                  date: getLocalDateString()
+                });
+              }
+
+              // Diferença (Rendimento positivo ou negativo)
+              if (Math.abs(safeYield) > 0.0001) {
+                await addData('transactions', {
+                  type: 'income',
+                  accountId: String(acc.id),
+                  amount: safeYield,
+                  category: 'Rendimentos',
+                  description: netYieldUSD >= 0
+                    ? `Rendimento (Lucro de Pool) - ${itemToClose.protocol}`
+                    : `Rendimento Negativo (Prejuízo de Pool) - ${itemToClose.protocol}`,
+                  date: getLocalDateString()
+                });
+              }
             }
           }
         }
       }
+      await deleteData('defiPools', itemToClose.id);
+      setClosePoolModalOpen(false);
+      setItemToClose(null);
+    } catch (err: any) {
+      console.error('Erro ao encerrar pool:', err);
+      alert('Ocorreu um erro ao encerrar a pool: ' + (err?.message || err));
+    } finally {
+      setIsClosingPool(false);
     }
-    await deleteData('defiPools', itemToClose.id);
-    setClosePoolModalOpen(false);
-    setItemToClose(null);
   };
 
   const handleFastAction = async (e: React.FormEvent) => {
@@ -1305,19 +1342,50 @@ export const InvestmentsView: React.FC = () => {
       {/* Modal de Encerramento de Ativo Tradicional */}
       <Modal isOpen={closeInvModalOpen} onClose={() => setCloseInvModalOpen(false)} title="Encerrar / Resgatar Investimento">
         <form onSubmit={handleConfirmCloseInv} className="space-y-4">
-          <Input 
-            label="Valor Resgatado (Na moeda do Ativo)" 
-            type="number" 
-            step="any" 
-            placeholder="Ex: 1500.00"
-            value={closeRetrievedAmount}
-            onChange={(e) => setCloseRetrievedAmount(e.target.value)}
-            required
-            autoFocus
-          />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                Valor Resgatado ({itemToClose?.currency})
+              </label>
+              {itemToClose && (() => {
+                const unitPrice = itemToClose.purchasePrice ?? itemToClose.averagePrice ?? itemToClose.buyPrice ?? 0;
+                const cost = ((itemToClose.quantity || 0) * unitPrice).toFixed(2);
+                const mkt = ((itemToClose.quantity || 0) * (itemToClose.currentPrice || unitPrice)).toFixed(2);
+                return (
+                  <div className="flex items-center gap-2 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setCloseRetrievedAmount(cost)}
+                      className="text-gray-500 hover:text-purple-600 dark:hover:text-purple-400 underline cursor-pointer"
+                    >
+                      Custo Original
+                    </button>
+                    <span>•</span>
+                    <button
+                      type="button"
+                      onClick={() => setCloseRetrievedAmount(mkt)}
+                      className="text-purple-600 dark:text-purple-400 font-semibold hover:underline cursor-pointer"
+                    >
+                      Cotação Atual
+                    </button>
+                  </div>
+                );
+              })()}
+            </div>
+            <Input 
+              type="number" 
+              step="any" 
+              placeholder="Ex: 1000.00"
+              value={closeRetrievedAmount}
+              onChange={(e) => setCloseRetrievedAmount(e.target.value)}
+              required
+              autoFocus
+            />
+          </div>
 
           {itemToClose && (() => {
-            const originalCost = (itemToClose.quantity || 0) * (itemToClose.averagePrice || 0);
+            const unitPrice = itemToClose.purchasePrice ?? itemToClose.averagePrice ?? itemToClose.buyPrice ?? 0;
+            const originalCost = (itemToClose.quantity || 0) * unitPrice;
             const val = parseFloat(closeRetrievedAmount.replace(',', '.')) || 0;
             const diff = val - originalCost;
             return (
@@ -1352,8 +1420,10 @@ export const InvestmentsView: React.FC = () => {
             <strong>Nota:</strong> O principal investido e a diferença apurada (lucro ou prejuízo) serão creditados e lançados automaticamente na aba de Registros e nos gráficos.
           </p>
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
-            <Button type="button" variant="outline" onClick={() => setCloseInvModalOpen(false)}>Cancelar</Button>
-            <Button type="submit" variant="primary">Confirmar Resgate</Button>
+            <Button type="button" variant="outline" onClick={() => setCloseInvModalOpen(false)} disabled={isClosingInv}>Cancelar</Button>
+            <Button type="submit" variant="primary" disabled={isClosingInv}>
+              {isClosingInv ? 'Processando Resgate...' : 'Confirmar Resgate'}
+            </Button>
           </div>
         </form>
       </Modal>

@@ -111,8 +111,20 @@ export const TransactionsView: React.FC = () => {
     });
   }, [transactions]);
 
+  const sortedTransactions = useMemo(() => {
+    return [...transactions].sort((a: any, b: any) => {
+      const dateA = a.date || '';
+      const dateB = b.date || '';
+      const dateCmp = dateB.localeCompare(dateA);
+      if (dateCmp !== 0) return dateCmp;
+      const createdA = a.createdAt || '';
+      const createdB = b.createdAt || '';
+      return createdB.localeCompare(createdA);
+    });
+  }, [transactions]);
+
   const filteredTransactions = useMemo(() => {
-    return transactions.filter((tx: any) => {
+    return sortedTransactions.filter((tx: any) => {
       let matchType = true;
       if (filterType === 'yield') {
         matchType = isYieldTransaction(tx);
@@ -126,11 +138,11 @@ export const TransactionsView: React.FC = () => {
 
       const matchCategory = filterCategory ? tx.category === filterCategory : true;
       const matchAccount = filterAccount 
-        ? (tx.accountId?.toString() === filterAccount || tx.destinationAccountId?.toString() === filterAccount)
+        ? (String(tx.accountId) === filterAccount || String(tx.destinationAccountId) === filterAccount)
         : true;
       return matchType && matchCategory && matchAccount;
     });
-  }, [transactions, filterType, filterCategory, filterAccount]);
+  }, [sortedTransactions, filterType, filterCategory, filterAccount]);
 
   const { register, handleSubmit, reset, control, setValue, formState: { errors, isSubmitting } } = useForm<TxFormValues>({
     resolver: zodResolver(transactionSchema),
@@ -391,6 +403,15 @@ export const TransactionsView: React.FC = () => {
   const columns = useMemo<ColumnDef<Transaction, any>[]>(() => [
     {
       accessorKey: 'date',
+      sortingFn: (rowA: any, rowB: any) => {
+        const dateA = rowA.original.date || '';
+        const dateB = rowB.original.date || '';
+        const dateCmp = dateA.localeCompare(dateB);
+        if (dateCmp !== 0) return dateCmp;
+        const createdA = rowA.original.createdAt || '';
+        const createdB = rowB.original.createdAt || '';
+        return createdA.localeCompare(createdB);
+      },
       header: ({ column }: any) => (
         <button
           className="flex items-center gap-1 font-semibold text-xs text-gray-500 hover:text-gray-900 dark:hover:text-white transition-colors"
@@ -436,8 +457,8 @@ export const TransactionsView: React.FC = () => {
       header: 'Descrição & Conta',
       cell: ({ row }: any) => {
         const tx = row.original;
-        const acc = accounts.find(a => a.id === tx.accountId);
-        const destAcc = tx.destinationAccountId ? accounts.find(a => a.id === tx.destinationAccountId) : undefined;
+        const acc = accounts.find(a => String(a.id) === String(tx.accountId));
+        const destAcc = tx.destinationAccountId ? accounts.find(a => String(a.id) === String(tx.destinationAccountId)) : undefined;
         return (
           <div>
             <p className="font-bold text-gray-900 dark:text-gray-100 text-sm">{tx.description}</p>
@@ -487,7 +508,7 @@ export const TransactionsView: React.FC = () => {
       ),
       cell: ({ row }: any) => {
         const tx = row.original;
-        const acc = accounts.find(a => a.id === tx.accountId);
+        const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const curr = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const isDeFiYield = isYieldTransaction(tx);
         const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
@@ -552,7 +573,7 @@ export const TransactionsView: React.FC = () => {
     getPaginationRowModel: getPaginationRowModel(),
     autoResetPageIndex: false,
     initialState: {
-      pagination: { pageIndex: 0, pageSize: 8 }
+      pagination: { pageIndex: 0, pageSize: 15 }
     }
   });
 
