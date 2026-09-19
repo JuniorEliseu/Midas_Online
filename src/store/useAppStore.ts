@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import type { BaseCurrency, CustomCrypto } from '@/types';
 import { fetchLiveRates } from '@/services/api';
 
-export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories' | 'dca' | 'custom_cryptos';
+export type ActiveTab = 'dashboard' | 'accounts' | 'transactions' | 'goals' | 'investments' | 'settings' | 'fixed_expenses' | 'family' | 'categories' | 'dca' | 'custom_cryptos' | 'crypto_rotation';
 export type ThemeMode = 'dark' | 'light';
 
 interface AppState {

@@ -1,7 +1,7 @@
 
 import { useAppStore, type ActiveTab } from '@/store/useAppStore';
 import { auth } from '@/services/firebase';
-import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users, Tags, Target, Coins } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users, Tags, Target, Coins, RotateCcw } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
   const { activeTab, setActiveTab } = useAppStore();
@@ -12,6 +12,7 @@ export const Sidebar: React.FC = () => {
     { id: 'transactions', label: 'Lançamentos', icon: <ArrowLeftRight className="w-5 h-5" /> },
     { id: 'goals', label: 'Caixinhas', icon: <Vault className="w-5 h-5" /> },
     { id: 'investments', label: 'Investimentos', icon: <TrendingUp className="w-5 h-5" />, badge: 'DeFi Pro' },
+    { id: 'crypto_rotation', label: 'Crypto Rotation', icon: <RotateCcw className="w-5 h-5 text-blue-500" />, badge: 'Quant' },
     { id: 'dca', label: 'Gestão de DCA', icon: <Target className="w-5 h-5 text-indigo-500" />, badge: 'Novo' },
     { id: 'fixed_expenses', label: 'Gastos Fixos', icon: <Calendar className="w-5 h-5" /> },
     { id: 'settings', label: 'Segurança', icon: <ShieldCheck className="w-5 h-5" /> },

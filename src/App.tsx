@@ -14,6 +14,7 @@ import { SettingsView } from '@/features/settings/SettingsView';
 import { FamilyView } from '@/features/settings/FamilyView';
 import { CustomCryptosView } from '@/features/customCryptos/CustomCryptosView';
 import { DCAView } from '@/features/dca/DCAView';
+import { CryptoRotationView } from '@/features/cryptoRotation/CryptoRotationView';
 import { Loader2 } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '@/services/firebase';
@@ -68,6 +69,8 @@ export function App() {
         return <FamilyView />;
       case 'dca':
         return <DCAView />;
+      case 'crypto_rotation':
+        return <CryptoRotationView />;
       default:
         return <Dashboard />;
     }
