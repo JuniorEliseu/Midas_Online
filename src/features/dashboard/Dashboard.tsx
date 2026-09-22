@@ -12,7 +12,7 @@ import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDown
 
 export const Dashboard: React.FC = () => {
   const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab, customCryptos } = useAppStore();
-  const [chartTimeframe, setChartTimeframe] = useState<6 | 12>(6);
+  const [chartTimeframe, setChartTimeframe] = useState<1 | 2 | 3 | 6 | 12>(6);
 
   const { data: accountsData } = useFirestoreCollection<Account>('accounts');
   const { data: investmentsData } = useFirestoreCollection<Investment>('investments');
@@ -210,12 +210,12 @@ export const Dashboard: React.FC = () => {
     const splitLineColor = isDark ? '#1F2937' : '#E5E7EB';
 
     const months: string[] = [];
-    const monthlyNetFlow: number[] = new Array(12).fill(0);
-    const monthlyInvestmentFlow: number[] = new Array(12).fill(0);
+    const monthlyNetFlow: number[] = new Array(chartTimeframe).fill(0);
+    const monthlyInvestmentFlow: number[] = new Array(chartTimeframe).fill(0);
     const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     
     const now = new Date();
-    for (let i = 11; i >= 0; i--) {
+    for (let i = chartTimeframe - 1; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       months.push(monthNames[d.getMonth()]);
     }
@@ -225,8 +225,8 @@ export const Dashboard: React.FC = () => {
       const txDate = new Date(dateStr);
       const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       const diffMonths = rawDiff < 0 ? 0 : rawDiff;
-      if (diffMonths >= 0 && diffMonths <= 11) {
-        const index = 11 - diffMonths;
+      if (diffMonths >= 0 && diffMonths < chartTimeframe) {
+        const index = (chartTimeframe - 1) - diffMonths;
         const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
@@ -247,10 +247,10 @@ export const Dashboard: React.FC = () => {
       }
     });
 
-    const growthData: number[] = new Array(12).fill(0);
+    const growthData: number[] = new Array(chartTimeframe).fill(0);
     let currentWorthForCalc = totalNetWorth;
     
-    for (let i = 11; i >= 0; i--) {
+    for (let i = chartTimeframe - 1; i >= 0; i--) {
       growthData[i] = currentWorthForCalc;
       currentWorthForCalc -= (monthlyNetFlow[i] + monthlyInvestmentFlow[i]);
     }
@@ -345,7 +345,7 @@ export const Dashboard: React.FC = () => {
         }
       ]
     };
-  }, [totalNetWorth, allTransactions, accounts, baseCurrency, quotes, theme]);
+  }, [totalNetWorth, allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
 
   // 4. Fluxo de Caixa (Ganhos vs Gastos) e Médias
   const cashFlowChartOption = useMemo(() => {
@@ -624,11 +624,14 @@ export const Dashboard: React.FC = () => {
   const timeframeSelector = (
     <select 
       value={chartTimeframe}
-      onChange={(e) => setChartTimeframe(Number(e.target.value) as 6 | 12)}
+      onChange={(e) => setChartTimeframe(Number(e.target.value) as 1 | 2 | 3 | 6 | 12)}
       className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg py-1 px-2 text-gray-700 dark:text-gray-300 outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer font-medium"
     >
-      <option value={6}>6 Meses</option>
-      <option value={12}>12 Meses</option>
+      <option value={1}>Mensal (1 Mês)</option>
+      <option value={2}>Bimestral (2 Meses)</option>
+      <option value={3}>Trimestral (3 Meses)</option>
+      <option value={6}>Semestral (6 Meses)</option>
+      <option value={12}>Anual (12 Meses)</option>
     </select>
   );
 
@@ -776,7 +779,10 @@ export const Dashboard: React.FC = () => {
           <span className="flex items-center gap-2 text-base font-bold">
             <TrendingUp className="w-5 h-5 text-purple-500" /> Evolução Patrimonial
           </span>
-        } subtitle="Crescimento (Últimos 12m)">
+        } 
+        subtitle={`Crescimento (Últimos ${chartTimeframe}m)`}
+        action={timeframeSelector}
+        >
           <div className="w-full h-[300px] mt-2">
             <ReactECharts option={evolutionChartOption} style={{ height: '300px', width: '100%' }} />
           </div>
