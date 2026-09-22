@@ -353,27 +353,60 @@ export const Dashboard: React.FC = () => {
     const textColor = isDark ? '#9CA3AF' : '#4B5563';
     const splitLineColor = isDark ? '#1F2937' : '#E5E7EB';
 
-    const months: string[] = [];
-    const monthlyGeneralIncome: number[] = new Array(chartTimeframe).fill(0);
-    const monthlyExpense: number[] = new Array(chartTimeframe).fill(0);
-    const monthlyInvestment: number[] = new Array(chartTimeframe).fill(0);
-    const monthlyYields: number[] = new Array(chartTimeframe).fill(0);
-    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    const isWeekly = chartTimeframe <= 2;
+    const labels: string[] = [];
+    type PeriodMeta = { month: number; year: number; week?: number };
+    const periodsMeta: PeriodMeta[] = [];
     
     const now = new Date();
-    for (let i = chartTimeframe - 1; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      months.push(monthNames[d.getMonth()]);
+    const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    
+    if (isWeekly) {
+      for (let i = chartTimeframe - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const mName = monthNames[d.getMonth()];
+        for (let w = 1; w <= 4; w++) {
+          labels.push(`S${w} ${mName}`);
+          periodsMeta.push({ month: d.getMonth(), year: d.getFullYear(), week: w });
+        }
+      }
+    } else {
+      for (let i = chartTimeframe - 1; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        labels.push(monthNames[d.getMonth()]);
+      }
     }
+    
+    const dataPointsCount = labels.length;
+
+    const monthlyGeneralIncome: number[] = new Array(dataPointsCount).fill(0);
+    const monthlyExpense: number[] = new Array(dataPointsCount).fill(0);
+    const monthlyInvestment: number[] = new Array(dataPointsCount).fill(0);
+    const monthlyYields: number[] = new Array(dataPointsCount).fill(0);
 
     // Contabiliza entradas, rendimentos (positivos e negativos), despesas e aportes
     allTransactions.forEach(tx => {
       const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
       const txDate = new Date(dateStr);
-      const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
-      const diffMonths = rawDiff < 0 ? 0 : rawDiff;
-      if (diffMonths >= 0 && diffMonths < chartTimeframe) {
-        const index = (chartTimeframe - 1) - diffMonths;
+      
+      let index = -1;
+      if (isWeekly) {
+        const txMonth = txDate.getMonth();
+        const txYear = txDate.getFullYear();
+        const txDay = txDate.getDate();
+        let txWeek = Math.ceil(txDay / 7);
+        if (txWeek > 4) txWeek = 4;
+        
+        index = periodsMeta.findIndex(p => p.month === txMonth && p.year === txYear && p.week === txWeek);
+      } else {
+        const rawDiff = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
+        const diffMonths = rawDiff < 0 ? 0 : rawDiff;
+        if (diffMonths >= 0 && diffMonths < chartTimeframe) {
+          index = (chartTimeframe - 1) - diffMonths;
+        }
+      }
+
+      if (index !== -1) {
         const acc = accounts.find(a => String(a.id) === String(tx.accountId));
         const txCurrency = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
         const baseAmount = convertCurrency(tx.amount, txCurrency, baseCurrency, quotes);
@@ -402,9 +435,9 @@ export const Dashboard: React.FC = () => {
     const totalGeneralIncome = monthlyGeneralIncome.reduce((a, b) => a + b, 0);
     const totalYields = monthlyYields.reduce((a, b) => a + b, 0);
     const totalAllInflows = totalGeneralIncome + totalYields;
-    const avgTotalIncome = totalAllInflows / chartTimeframe;
+    const avgTotalIncome = totalAllInflows / dataPointsCount;
 
-    const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / chartTimeframe;
+    const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / dataPointsCount;
 
     return {
       backgroundColor: 'transparent',
@@ -440,15 +473,15 @@ export const Dashboard: React.FC = () => {
         itemGap: 10
       },
       grid: { top: 20, right: 20, bottom: 85, left: 45, containLabel: true },
-      xAxis: { type: 'category', data: months, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor } },
+      xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor, interval: isWeekly && labels.length > 4 ? 1 : 0, fontSize: 10 } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } }, axisLabel: { color: textColor, formatter: (val: number) => `${(val / 1000).toFixed(0)}k` } },
       series: [
         { name: 'Receitas', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: monthlyGeneralIncome.map(v => Number(v.toFixed(2))) },
         { name: 'Despesas', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: monthlyExpense.map(v => Number(v.toFixed(2))) },
         { name: 'Aportes (Invest.)', type: 'bar', itemStyle: { color: '#F59E0B', borderRadius: [4, 4, 0, 0] }, data: monthlyInvestment.map(v => Number(Math.max(0, v).toFixed(2))) },
         { name: 'Rendimentos', type: 'bar', itemStyle: { color: '#8B5CF6', borderRadius: [4, 4, 0, 0] }, data: monthlyYields.map(v => Number(v.toFixed(2))) },
-        { name: 'Média Receitas (Total)', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(chartTimeframe).fill(avgTotalIncome).map(v => Number(v.toFixed(2))) },
-        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) }
+        { name: 'Média Receitas (Total)', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(dataPointsCount).fill(avgTotalIncome).map(v => Number(v.toFixed(2))) },
+        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(dataPointsCount).fill(avgExpense).map(v => Number(v.toFixed(2))) }
       ]
     };
   }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
