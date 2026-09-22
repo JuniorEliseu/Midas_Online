@@ -101,7 +101,6 @@ export const SwapEditModal: React.FC<SwapEditModalProps> = ({
             value={destinationAccountId}
             onChange={(e) => setDestinationAccountId(e.target.value)}
             options={cryptoAccounts.map((acc) => ({ value: acc.id!, label: acc.name }))}
-            placeholder="Selecione conta"
           />
         </div>
         <div className="flex justify-end gap-2 pt-3 border-t border-gray-100 dark:border-gray-800">

@@ -401,7 +401,7 @@ const handleConfirmEdit = async (updatedPartial: Partial<RotationSwap>) => {
   const updated: RotationSwap = { ...swapToEdit, ...updatedPartial };
 
   // 1. Persist the updated swap
-  await updateData('rotationSwaps', swapToEdit.id, updated);
+  await updateData('rotationSwaps', swapToEdit.id!, updated);
 
   // 2. Determine if this was the latest swap (most recent by timestamp)
   const isLatestSwap =
