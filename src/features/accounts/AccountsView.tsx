@@ -555,11 +555,23 @@ export const AccountsView: React.FC = () => {
               <Card
                 key={account.id}
                 hoverEffect
-                className="h-full relative overflow-hidden group border-l-4"
-                style={{ borderLeftColor: account.color || '#3B82F6' }}
-                bodyClassName="flex flex-col h-full"
+                className="h-full relative overflow-hidden group"
+                bodyClassName="flex flex-col h-full z-10"
               >
-                <div>
+                {/* Iluminação discreta da base */}
+                <div 
+                  className="absolute bottom-0 left-0 w-full h-16 opacity-10 pointer-events-none transition-opacity group-hover:opacity-20 z-0"
+                  style={{
+                    background: `linear-gradient(to top, ${
+                      account.type === 'banco' ? '#eab308' : // Amarelo
+                      account.type === 'cripto' ? '#a855f7' : // Violeta
+                      account.type === 'dinheiro' ? '#10b981' : // Verde
+                      account.type === 'corretora' ? '#3b82f6' : // Azul
+                      '#6b7280' // Default (Cinza)
+                    }, transparent)`
+                  }}
+                />
+                <div className="relative z-10">
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
                       <div className="p-2.5 rounded-xl bg-[#151515] border border-[#222222]">
