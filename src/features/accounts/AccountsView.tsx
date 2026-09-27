@@ -58,6 +58,7 @@ export const AccountsView: React.FC = () => {
   const goals = goalsData || [];
 
   const [filterType, setFilterType] = useState<string>('todos');
+  const [sortBy, setSortBy] = useState<'nome' | 'saldo' | 'tipo'>('nome');
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Estados para Delegação para Caixinha
@@ -428,7 +429,36 @@ export const AccountsView: React.FC = () => {
     setIsAdjustModalOpen(false);
   };
 
-  const filteredAccounts = accounts.filter(a => filterType === 'todos' ? true : a.type === filterType);
+  const getAccountBalanceInBase = (account: any) => {
+    let convertedVal = 0;
+    if (account.type === 'cripto' && account.cryptoBalances) {
+      const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
+      const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
+      const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
+      const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
+      convertedVal = btcVal + ethVal + solVal + usdcVal;
+      customCryptos.forEach(c => {
+        if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && account.cryptoBalances?.[c.symbol]) {
+          convertedVal += convertCurrency(account.cryptoBalances[c.symbol], c.symbol as Currency, baseCurrency, quotes);
+        }
+      });
+    } else {
+      convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
+    }
+    return convertedVal;
+  };
+
+  const filteredAccounts = accounts
+    .filter((a: any) => filterType === 'todos' ? true : a.type === filterType)
+    .sort((a: any, b: any) => {
+      if (sortBy === 'saldo') {
+        return getAccountBalanceInBase(b) - getAccountBalanceInBase(a);
+      }
+      if (sortBy === 'tipo') {
+        return a.type.localeCompare(b.type);
+      }
+      return a.name.localeCompare(b.name);
+    });
 
   const getTypeIcon = (type: AccountType) => {
     switch (type) {
@@ -472,24 +502,38 @@ export const AccountsView: React.FC = () => {
         </Button>
       </div>
 
-      {/* Seletor de Filtros de Tipos de Conta */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 border-b border-gray-200 dark:border-dark-border">
-        {['todos', 'banco', 'corretora', 'cripto', 'caixinha'].map((type) => {
-          const isActive = filterType === type;
-          const label = type === 'todos' ? 'Todas' : type === 'banco' ? 'Bancos' : type === 'corretora' ? 'Corretoras' : type === 'cripto' ? 'Cripto Wallets' : 'Caixinhas';
-          return (
-            <button
-              key={type}
-              onClick={() => setFilterType(type)}
-              className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${isActive
-                  ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
-                  : 'bg-white dark:bg-dark-card text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-dark-border hover:border-blue-500/30'
-                }`}
-            >
-              {label}
-            </button>
-          );
-        })}
+      {/* Seletor de Filtros de Tipos de Conta e Ordenação */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-gray-200 dark:border-dark-border">
+        <div className="flex items-center gap-2 overflow-x-auto">
+          {['todos', 'banco', 'corretora', 'cripto', 'caixinha'].map((type) => {
+            const isActive = filterType === type;
+            const label = type === 'todos' ? 'Todas' : type === 'banco' ? 'Bancos' : type === 'corretora' ? 'Corretoras' : type === 'cripto' ? 'Cripto Wallets' : 'Caixinhas';
+            return (
+              <button
+                key={type}
+                onClick={() => setFilterType(type)}
+                className={`px-4 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${isActive
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25'
+                    : 'bg-white dark:bg-[#151515] text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-[#222222] hover:border-blue-500/30'
+                  }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-xs text-gray-500 dark:text-gray-400 font-semibold">Ordenar por:</span>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as 'nome' | 'saldo' | 'tipo')}
+            className="text-xs font-semibold bg-gray-50 dark:bg-[#151515] border border-gray-200 dark:border-[#222222] text-gray-700 dark:text-gray-300 rounded-lg px-3 py-1.5 focus:ring-2 focus:ring-brand-primary outline-none cursor-pointer"
+          >
+            <option value="nome">Nome (A-Z)</option>
+            <option value="saldo">Maior Saldo</option>
+            <option value="tipo">Tipo da Conta</option>
+          </select>
+        </div>
       </div>
 
       {/* Grade de Contas do Portfólio */}
