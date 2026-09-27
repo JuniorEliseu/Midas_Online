@@ -3,19 +3,43 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --theme-hue: 45; /* Golden yellow default */
+    --theme-saturation: 90%;
+    --theme-lightness-start: 50%;
+    --theme-lightness-end: 65%;
+  }
+
   body {
-    @apply m-0 p-0 overflow-x-hidden;
+    @apply m-0 p-0 overflow-x-hidden text-gray-200 bg-gray-50;
+    background-attachment: fixed;
+  }
+
+  html.dark body {
+    background-color: #0A0A0A;
+    background-image: radial-gradient(circle at 90% 0%, hsla(var(--theme-hue), var(--theme-saturation), var(--theme-lightness-start), 0.07) 0%, transparent 40%);
   }
 }
 
 @layer components {
-  /* Glassmorphism Panels */
+  /* Dark Volume Panels with Glass Edge */
   .glass-panel {
-    @apply bg-white/80 dark:bg-dark-card/80 backdrop-blur-md border border-gray-200/80 dark:border-dark-border shadow-sm transition-all duration-200;
+    @apply bg-white border border-gray-200 shadow-sm transition-all duration-200 rounded-xl;
+  }
+
+  html.dark .glass-panel {
+    @apply border-0; /* Removendo a borda padrão do tailwind para usar boxShadow */
+    background: linear-gradient(180deg, #1A1A1A 0%, #111111 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), inset 0 0 0 1px rgba(255, 255, 255, 0.03), 0 4px 6px -1px rgba(0, 0, 0, 0.5);
   }
 
   .glass-panel-hover {
-    @apply glass-panel hover:shadow-md hover:border-gray-300 dark:hover:border-blue-500/30;
+    @apply glass-panel hover:shadow-md hover:border-gray-300;
+  }
+
+  html.dark .glass-panel-hover:hover {
+    background: linear-gradient(180deg, #1e1e1e 0%, #141414 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 6px 12px -2px rgba(0, 0, 0, 0.6);
   }
 
   /* Custom Gradients & Glows */

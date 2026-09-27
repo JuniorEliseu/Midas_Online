@@ -27,7 +27,7 @@ export const Button: React.FC<ButtonProps> = ({
   const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none';
 
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-sm shadow-blue-500/25 focus:ring-blue-500',
+    primary: 'bg-theme-gradient text-gray-950 font-bold hover:brightness-110 shadow-glow-theme border border-transparent focus:ring-2 focus:ring-[hsl(var(--theme-hue),var(--theme-saturation),var(--theme-lightness-start))]',
     secondary: 'bg-gray-800 hover:bg-gray-700 text-gray-100 dark:bg-gray-800 dark:hover:bg-gray-700 focus:ring-gray-500 border border-gray-700',
     outline: 'border border-gray-300 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 focus:ring-gray-500',
     ghost: 'hover:bg-gray-100 dark:hover:bg-gray-800/60 text-gray-600 dark:text-gray-300 focus:ring-gray-500',

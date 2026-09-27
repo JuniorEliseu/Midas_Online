@@ -78,7 +78,7 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-dark-bg transition-colors duration-200">
+      <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 dark:bg-transparent transition-colors duration-200">
         <Loader2 className="w-10 h-10 text-brand-primary animate-spin" />
         <p className="mt-4 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">
           Conectando à Nuvem...
@@ -92,7 +92,7 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-dark-bg text-gray-900 dark:text-gray-100 transition-colors duration-200">
+    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-transparent text-gray-900 dark:text-gray-100 transition-colors duration-200">
       {/* Header Superior Fixado */}
       <Header />
 
@@ -113,7 +113,7 @@ export function App() {
       </div>
 
       {/* Rodapé Institucional */}
-      <footer className="py-4 px-6 bg-white dark:bg-dark-card/80 border-t border-gray-200 dark:border-dark-border text-center text-xs text-gray-500 dark:text-gray-400">
+      <footer className="py-4 px-6 bg-white dark:bg-transparent border-t border-gray-200 dark:border-dark-border text-center text-xs text-gray-500 dark:text-gray-400">
         <p>
           <strong>Projeto Midas Wb</strong> &bull; Sistema Profissional de Planejamento Financeiro & Patrimônio
         </p>

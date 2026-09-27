@@ -89,6 +89,32 @@ export const SettingsView: React.FC = () => {
               Alternar Tema Agora
             </Button>
           </div>
+          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800 col-span-full">
+            <span className="text-[11px] text-gray-400 uppercase font-semibold">Cor de Destaque (Tema)</span>
+            <div className="flex flex-col gap-2 mt-3">
+              <div 
+                className="w-full h-4 rounded-full border border-gray-200 dark:border-gray-800"
+                style={{
+                  background: 'linear-gradient(to right, #f00 0%, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00 100%)'
+                }}
+              />
+              <input
+                type="range"
+                min="0"
+                max="360"
+                value={useAppStore(state => state.themeHue)}
+                onChange={(e) => useAppStore.getState().setThemeHue(parseInt(e.target.value))}
+                className="w-full appearance-none bg-transparent [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-md cursor-pointer mt-[-20px]"
+              />
+              <div className="flex justify-between items-center mt-2">
+                <span className="text-xs text-gray-500">Ajuste o tom principal do aplicativo</span>
+                <div 
+                  className="w-6 h-6 rounded-full border border-gray-200 dark:border-gray-700 shadow-sm"
+                  style={{ backgroundColor: `hsl(${useAppStore(state => state.themeHue)}, 90%, 50%)` }}
+                />
+              </div>
+            </div>
+          </div>
         </div>
       </Card>
 

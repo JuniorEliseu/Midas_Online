@@ -22,10 +22,10 @@ export const Sidebar: React.FC = () => {
   ];
 
   return (
-    <aside className="w-full md:w-64 flex-shrink-0 bg-white/70 dark:bg-dark-card/60 backdrop-blur-md border-r border-gray-200 dark:border-dark-border flex flex-col justify-between md:sticky md:top-16 md:h-[calc(100vh-4rem)] z-30">
-      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-700">
-        <div className="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">
-          Menu de Navegação
+    <aside className="w-full md:w-64 flex-shrink-0 bg-[#0f0f0f] border-r border-[#1f1f1f] flex flex-col justify-between md:sticky md:top-16 md:h-[calc(100vh-4rem)] z-30">
+      <div className="flex-1 overflow-y-auto px-2 py-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-800">
+        <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
+          Workspaces
         </div>
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
@@ -33,28 +33,28 @@ export const Sidebar: React.FC = () => {
           return (
             <div key={item.id}>
               {isConfigStart && (
-                <div className="pt-3 mt-3 mb-2 border-t border-gray-200/60 dark:border-gray-800/80 px-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-gray-500">
+                <div className="pt-3 mt-3 mb-2 border-t border-[#1f1f1f] px-4">
+                  <span className="text-[10px] font-bold uppercase tracking-widest text-gray-500">
                     Ajustes & Sistema
                   </span>
                 </div>
               )}
               <button
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                className={`w-full flex items-center justify-between px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-gradient-to-r from-blue-600/15 to-indigo-600/15 dark:from-blue-500/20 dark:to-indigo-500/20 text-blue-600 dark:text-blue-400 border border-blue-500/30 shadow-sm font-semibold'
-                    : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800/60 hover:text-gray-900 dark:hover:text-gray-200'
+                    ? 'bg-[#1a1a1a] text-white'
+                    : 'text-gray-400 hover:bg-[#151515] hover:text-gray-200'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className={isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}>
+                  <span className={isActive ? 'text-white' : 'text-gray-400'}>
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
                 </div>
                 {item.badge && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-purple-500/15 text-purple-600 dark:text-purple-400 font-semibold border border-purple-500/30">
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-gray-800 text-gray-300 font-semibold border border-gray-700">
                     {item.badge}
                   </span>
                 )}

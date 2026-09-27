@@ -7,6 +7,7 @@ export type ThemeMode = 'dark' | 'light';
 
 interface AppState {
   theme: ThemeMode;
+  themeHue: number;
   baseCurrency: BaseCurrency;
   privacyMode: boolean;
   activeTab: ActiveTab;
@@ -31,6 +32,7 @@ interface AppState {
 
   // Actions
   toggleTheme: () => void;
+  setThemeHue: (hue: number) => void;
   setBaseCurrency: (currency: BaseCurrency) => void;
   togglePrivacyMode: () => void;
   setActiveTab: (tab: ActiveTab) => void;
@@ -60,6 +62,7 @@ initialCustomCryptos.forEach(c => {
 
 export const useAppStore = create<AppState>((set, get) => ({
   theme: 'dark',
+  themeHue: parseInt(localStorage.getItem('midas_theme_hue') || '45'),
   baseCurrency: (localStorage.getItem('midas_base_currency') as BaseCurrency) || 'BRL',
   privacyMode: localStorage.getItem('midas_privacy') === 'true',
   activeTab: 'dashboard',
@@ -105,9 +108,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
+  setThemeHue: (hue: number) => {
+    set({ themeHue: hue });
+    localStorage.setItem('midas_theme_hue', hue.toString());
+    document.documentElement.style.setProperty('--theme-hue', hue.toString());
+  },
+
   initTheme: () => {
     const saved = localStorage.getItem('midas_theme') as ThemeMode;
     const theme: ThemeMode = saved ? saved : 'dark';
+    const savedHue = localStorage.getItem('midas_theme_hue');
+    if (savedHue) {
+      document.documentElement.style.setProperty('--theme-hue', savedHue);
+    }
     set({ theme });
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');

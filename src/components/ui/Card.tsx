@@ -28,7 +28,7 @@ export const Card: React.FC<CardProps> = ({
       className={clsx(
         'rounded-xl p-5 transition-all duration-200',
         hoverEffect ? 'glass-panel-hover' : 'glass-panel',
-        glow && 'glow-card shadow-glow-primary/20 border-brand-primary/30',
+        glow && 'glow-card shadow-glow-theme border-[hsl(var(--theme-hue),var(--theme-saturation),var(--theme-lightness-start))]/30',
         className
       )}
       {...props}

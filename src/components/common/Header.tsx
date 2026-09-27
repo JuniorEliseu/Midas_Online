@@ -32,7 +32,7 @@ export const Header: React.FC = () => {
   ];
 
   return (
-    <header className="sticky top-0 z-40 bg-white/90 dark:bg-dark-bg/95 backdrop-blur-md border-b border-gray-200 dark:border-dark-border shadow-sm">
+    <header className="sticky top-0 z-40 bg-white dark:bg-[#0A0A0A] border-b border-gray-200 dark:border-[#1A1A1A] shadow-none">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16 gap-4">
           {/* Logo / Título */}
@@ -51,8 +51,8 @@ export const Header: React.FC = () => {
           </div>
 
           {/* Ticker de Cotações Ao Vivo (Apenas em telas médias/grandes) */}
-          <div className="hidden lg:flex items-center gap-4 overflow-x-auto py-1 px-3 bg-gray-50 dark:bg-dark-card/60 rounded-xl border border-gray-200/60 dark:border-dark-border/80 text-xs">
-            <div className="flex items-center gap-1 text-gray-500 font-semibold border-r border-gray-200 dark:border-gray-800 pr-2">
+          <div className="hidden lg:flex items-center gap-4 overflow-x-auto py-1.5 px-3 bg-gray-50 dark:bg-[#121212] rounded-lg border border-gray-200/60 dark:border-[#1A1A1A] text-xs">
+            <div className="flex items-center gap-1 text-gray-500 font-semibold border-r border-gray-200 dark:border-[#222222] pr-2">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span>Mercado 24h:</span>
             </div>
@@ -99,7 +99,7 @@ export const Header: React.FC = () => {
             </div>
 
             {/* Seletor de Moeda Base para Exibição no Dashboard */}
-            <div className="flex items-center bg-gray-100 dark:bg-dark-card rounded-lg p-1 border border-gray-200 dark:border-dark-border">
+            <div className="flex items-center bg-gray-100 dark:bg-[#121212] rounded-lg p-1 border border-gray-200 dark:border-[#1A1A1A]">
               <span className="text-[10px] text-gray-400 font-semibold px-1.5 hidden md:inline">Base:</span>
               {currencies.map((curr) => (
                 <button
@@ -119,7 +119,7 @@ export const Header: React.FC = () => {
             {/* Botão de Modo Privacidade */}
             <button
               onClick={togglePrivacyMode}
-              className="p-2 rounded-lg bg-gray-100 dark:bg-dark-card border border-gray-200 dark:border-dark-border text-gray-600 dark:text-gray-300 hover:text-amber-500 dark:hover:text-amber-400 transition-colors"
+              className="p-2 rounded-lg bg-gray-100 dark:bg-[#121212] border border-gray-200 dark:border-[#1A1A1A] text-gray-600 dark:text-gray-300 hover:text-amber-500 dark:hover:text-amber-400 transition-colors"
               title={privacyMode ? 'Exibir valores (Modo Privacidade Ativado)' : 'Ocultar valores (Ativar Privacidade)'}
             >
               {privacyMode ? <EyeOff className="w-5 h-5 text-amber-500 animate-pulse" /> : <Eye className="w-5 h-5" />}
@@ -128,7 +128,7 @@ export const Header: React.FC = () => {
             {/* Alternador de Tema Claro / Escuro */}
             <button
               onClick={toggleTheme}
-              className="p-2 rounded-lg bg-gray-100 dark:bg-dark-card border border-gray-200 dark:border-dark-border text-gray-600 dark:text-gray-300 hover:text-blue-500 dark:hover:text-yellow-400 transition-colors"
+              className="p-2 rounded-lg bg-gray-100 dark:bg-[#121212] border border-gray-200 dark:border-[#1A1A1A] text-gray-600 dark:text-gray-300 transition-colors hover:bg-[#1A1A1A]"
               title={theme === 'dark' ? 'Alternar para Modo Claro' : 'Alternar para Modo Escuro Premium'}
             >
               {theme === 'dark' ? <Sun className="w-5 h-5 text-yellow-400" /> : <Moon className="w-5 h-5 text-indigo-400" />}
