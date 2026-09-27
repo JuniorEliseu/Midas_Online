@@ -112,10 +112,10 @@ export const AccountsView: React.FC = () => {
     let cryptoBalances: Record<string, number> | undefined = undefined;
 
     if (isCripto) {
-      const btc = parseFloat((data.balBTC || '0').replace(',', '.'));
-      const eth = parseFloat((data.balETH || '0').replace(',', '.'));
-      const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
-      const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
+      const btc = parseFloat(String(data.balBTC || '0').replace(',', '.'));
+      const eth = parseFloat(String(data.balETH || '0').replace(',', '.'));
+      const sol = parseFloat(String(data.balSOL || '0').replace(',', '.'));
+      const usdc = parseFloat(String(data.balUSDC || '0').replace(',', '.'));
       
       cryptoBalances = {
         BTC: isNaN(btc) ? 0 : btc,
@@ -127,29 +127,27 @@ export const AccountsView: React.FC = () => {
       if (data.customBalances) {
         Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
           if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
-          const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
+          const val = parseFloat(String(valStr || '0').replace(',', '.'));
           if (!isNaN(val)) cryptoBalances![symbol] = val;
         });
       }
       
       // Calculate total USDC equivalent for initialBalance fallback
-      parsedBalance = (cryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
-                      (cryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
-                      (cryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
+      parsedBalance = convertCurrency(cryptoBalances.BTC, 'BTC', 'USDC', quotes) +
+                      convertCurrency(cryptoBalances.ETH, 'ETH', 'USDC', quotes) +
+                      convertCurrency(cryptoBalances.SOL, 'SOL', 'USDC', quotes) +
                       cryptoBalances.USDC;
       
       if (data.customBalances) {
         Object.keys(data.customBalances).forEach(symbol => {
           if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
-          if (quotes[symbol] && quotes.USDC) {
-             parsedBalance += (cryptoBalances![symbol] || 0) * (quotes[symbol] / quotes.USDC);
-          }
+          parsedBalance += convertCurrency(cryptoBalances![symbol] || 0, symbol as Currency, 'USDC', quotes);
         });
       }
       
       data.currency = 'USDC'; // Cripto master currency
     } else {
-      const balance = parseFloat((data.initialBalance || '0').replace(',', '.'));
+      const balance = parseFloat(String(data.initialBalance || '0').replace(',', '.'));
       parsedBalance = isNaN(balance) ? 0 : balance;
       if (!data.currency) data.currency = 'BRL';
     }
@@ -280,8 +278,8 @@ export const AccountsView: React.FC = () => {
       return;
     }
 
-    const fromAmt = parseFloat(data.fromAmount.replace(',', '.'));
-    const toAmt = parseFloat(data.toAmount.replace(',', '.'));
+    const fromAmt = parseFloat(String(data.fromAmount).replace(',', '.'));
+    const toAmt = parseFloat(String(data.toAmount).replace(',', '.'));
 
     if (isNaN(fromAmt) || isNaN(toAmt) || fromAmt <= 0 || toAmt <= 0) {
       alert('Valores de conversão inválidos.');
@@ -298,14 +296,14 @@ export const AccountsView: React.FC = () => {
     newB[data.fromToken] = (newB[data.fromToken] || 0) - fromAmt;
     newB[data.toToken] = (newB[data.toToken] || 0) + toAmt;
 
-    let newUSDC = (newB.BTC || 0) * (quotes.BTC / quotes.USDC) +
-                  (newB.ETH || 0) * (quotes.ETH / quotes.USDC) +
-                  (newB.SOL || 0) * (quotes.SOL / quotes.USDC) +
+    let newUSDC = convertCurrency(newB.BTC || 0, 'BTC', 'USDC', quotes) +
+                  convertCurrency(newB.ETH || 0, 'ETH', 'USDC', quotes) +
+                  convertCurrency(newB.SOL || 0, 'SOL', 'USDC', quotes) +
                   (newB.USDC || 0);
 
     customCryptos.forEach(c => {
-      if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newB[c.symbol] && quotes[c.symbol]) {
-        newUSDC += newB[c.symbol] * (quotes[c.symbol] / quotes.USDC);
+      if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newB[c.symbol]) {
+        newUSDC += convertCurrency(newB[c.symbol], c.symbol as Currency, 'USDC', quotes);
       }
     });
 
@@ -359,10 +357,10 @@ export const AccountsView: React.FC = () => {
     if (!acc) return;
 
     if (acc.type === 'cripto') {
-      const btc = parseFloat((data.balBTC || '0').replace(',', '.'));
-      const eth = parseFloat((data.balETH || '0').replace(',', '.'));
-      const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
-      const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
+      const btc = parseFloat(String(data.balBTC || '0').replace(',', '.'));
+      const eth = parseFloat(String(data.balETH || '0').replace(',', '.'));
+      const sol = parseFloat(String(data.balSOL || '0').replace(',', '.'));
+      const usdc = parseFloat(String(data.balUSDC || '0').replace(',', '.'));
       
       const newCryptoBalances: Record<string, number> = {
         BTC: isNaN(btc) ? 0 : btc,
@@ -374,19 +372,19 @@ export const AccountsView: React.FC = () => {
       if (data.customBalances) {
         Object.entries(data.customBalances).forEach(([symbol, valStr]) => {
           if (['BTC', 'ETH', 'SOL', 'USDC'].includes(symbol)) return;
-          const val = parseFloat(((valStr as string) || '0').replace(',', '.'));
+          const val = parseFloat(String(valStr || '0').replace(',', '.'));
           if (!isNaN(val)) newCryptoBalances[symbol] = val;
         });
       }
 
-      let newUSDC = (newCryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
-                      (newCryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
-                      (newCryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
-                      newCryptoBalances.USDC;
+      let newUSDC = convertCurrency(newCryptoBalances.BTC, 'BTC', 'USDC', quotes) +
+                    convertCurrency(newCryptoBalances.ETH, 'ETH', 'USDC', quotes) +
+                    convertCurrency(newCryptoBalances.SOL, 'SOL', 'USDC', quotes) +
+                    newCryptoBalances.USDC;
 
       customCryptos.forEach(c => {
-        if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newCryptoBalances[c.symbol] && quotes[c.symbol]) {
-          newUSDC += newCryptoBalances[c.symbol] * (quotes[c.symbol] / quotes.USDC);
+        if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newCryptoBalances[c.symbol]) {
+          newUSDC += convertCurrency(newCryptoBalances[c.symbol], c.symbol as Currency, 'USDC', quotes);
         }
       });
                       
@@ -407,7 +405,7 @@ export const AccountsView: React.FC = () => {
       }
 
     } else {
-      const balance = parseFloat((data.initialBalance || '0').replace(',', '.'));
+      const balance = parseFloat(String(data.initialBalance || '0').replace(',', '.'));
       const newBalance = isNaN(balance) ? 0 : balance;
       const oldBalance = acc.initialBalance || 0;
       const diff = newBalance - oldBalance;
@@ -814,19 +812,19 @@ export const AccountsView: React.FC = () => {
           
           {selectedType === 'cripto' ? (
             <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
-              <Input label="Saldo BTC" placeholder="0.00" type="number" step="any" {...register('balBTC')} />
-              <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...register('balETH')} />
-              <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...register('balSOL')} />
-              <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...register('balUSDC')} />
+              <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...register('balBTC')} />
+              <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...register('balETH')} />
+              <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...register('balSOL')} />
+              <Input label="Saldo USDC" placeholder="0.00" type="text" inputMode="decimal" {...register('balUSDC')} />
               {customCryptos.map(c => (
-                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="number" step="any" {...register(`customBalances.${c.symbol}`)} />
+                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="text" inputMode="decimal" {...register(`customBalances.${c.symbol}`)} />
               ))}
             </div>
           ) : (
             <Input
               label="Saldo Atual / Inicial"
-              type="number"
-              step="any"
+              type="text"
+              inputMode="decimal"
               placeholder="Ex: 5000.00"
               {...register('initialBalance')}
               error={errors.initialBalance?.message}
@@ -892,8 +890,8 @@ export const AccountsView: React.FC = () => {
           <Input
             label="Valor a Delegar"
             placeholder="Ex: 500.00"
-            type="number"
-            step="any"
+            type="text"
+            inputMode="decimal"
             value={delegateAmount}
             onChange={(e) => setDelegateAmount(e.target.value)}
           />
@@ -938,8 +936,8 @@ export const AccountsView: React.FC = () => {
               <Input
                 label="Quantidade Vendida"
                 placeholder="Ex: 0.5"
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 {...regSwap('fromAmount')}
                 error={errSwap.fromAmount?.message}
               />
@@ -974,8 +972,8 @@ export const AccountsView: React.FC = () => {
               <Input
                 label="Quantidade Recebida"
                 placeholder="Ex: 35000"
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 {...regSwap('toAmount')}
                 error={errSwap.toAmount?.message}
               />
@@ -1002,19 +1000,19 @@ export const AccountsView: React.FC = () => {
 
           {accounts.find(a => a.id === adjustAccountId)?.type === 'cripto' ? (
             <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
-              <Input label="Saldo BTC" placeholder="0.00" type="number" step="any" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
-              <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
-              <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
-              <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
+              <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
+              <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
+              <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
+              <Input label="Saldo USDC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
               {customCryptos.map(c => (
-                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="number" step="any" {...regAdjust(`customBalances.${c.symbol}`)} />
+                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="text" inputMode="decimal" {...regAdjust(`customBalances.${c.symbol}`)} />
               ))}
             </div>
           ) : (
             <Input
               label="Novo Saldo Atual"
-              type="number"
-              step="any"
+              type="text"
+              inputMode="decimal"
               placeholder="Ex: 5000.00"
               {...regAdjust('initialBalance')}
               error={errAdjust.initialBalance?.message}
