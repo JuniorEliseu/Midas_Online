@@ -57,8 +57,9 @@ export const GoalsView: React.FC = () => {
     categoryOptions.push({ value: 'Geral', label: 'Geral (Nenhuma cadastrada)' });
   }
 
-  const [editingDeadlineGoal, setEditingDeadlineGoal] = useState<Goal | null>(null);
+  const [editingGoal, setEditingGoal] = useState<Goal | null>(null);
   const [newDeadline, setNewDeadline] = useState<string>('');
+  const [newTargetAmount, setNewTargetAmount] = useState<string>('');
 
   const [isIdeaModalOpen, setIsIdeaModalOpen] = useState(false);
   const [transformingIdeaId, setTransformingIdeaId] = useState<string | null>(null);
@@ -323,13 +324,23 @@ export const GoalsView: React.FC = () => {
     }
   };
 
-  const handleUpdateDeadline = async () => {
-    if (!editingDeadlineGoal || !editingDeadlineGoal.id || !newDeadline) return;
-    await updateData('goals', editingDeadlineGoal.id, {
-      deadline: newDeadline
-    });
-    setEditingDeadlineGoal(null);
+  const handleUpdateGoal = async () => {
+    if (!editingGoal || !editingGoal.id) return;
+    const updates: any = {};
+    if (newDeadline) updates.deadline = newDeadline;
+    
+    const target = parseFloat(newTargetAmount.replace(',', '.'));
+    if (!isNaN(target) && target > 0) {
+      updates.targetAmount = target;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await updateData('goals', editingGoal.id, updates);
+    }
+    
+    setEditingGoal(null);
     setNewDeadline('');
+    setNewTargetAmount('');
   };
 
   const handleConfirmFinalize = async () => {
@@ -748,11 +759,12 @@ export const GoalsView: React.FC = () => {
                         Prazo: {formatDate(goal.deadline)}
                         <button 
                           onClick={() => {
-                            setEditingDeadlineGoal(goal);
+                            setEditingGoal(goal);
                             setNewDeadline(goal.deadline);
+                            setNewTargetAmount(goal.targetAmount.toString());
                           }}
                           className="ml-1 p-1 text-gray-400 hover:text-amber-500 hover:bg-amber-500/10 rounded transition-colors"
-                          title="Alterar data limite"
+                          title="Editar Caixinha (Prazo e Valor Alvo)"
                         >
                           <Pencil className="w-3 h-3" />
                         </button>
@@ -1046,16 +1058,25 @@ export const GoalsView: React.FC = () => {
         })()}
       </Modal>
 
-      {/* Modal para Alterar Prazo */}
+      {/* Modal para Editar Caixinha */}
       <Modal
-        isOpen={!!editingDeadlineGoal}
-        onClose={() => setEditingDeadlineGoal(null)}
-        title={`Alterar Prazo: ${editingDeadlineGoal?.title}`}
+        isOpen={!!editingGoal}
+        onClose={() => setEditingGoal(null)}
+        title={`Editar Caixinha: ${editingGoal?.title}`}
       >
         <div className="space-y-4">
           <p className="text-sm text-gray-600 dark:text-gray-300">
-            Selecione a nova data limite para este plano:
+            Altere as propriedades da sua caixinha:
           </p>
+
+          <Input
+            label="Nova Meta Alvo"
+            type="text"
+            inputMode="decimal"
+            placeholder="Ex: 10000.00"
+            value={newTargetAmount}
+            onChange={(e) => setNewTargetAmount(e.target.value)}
+          />
 
           <Input
             label="Nova Data Limite"
@@ -1065,11 +1086,11 @@ export const GoalsView: React.FC = () => {
           />
 
           <div className="flex justify-end gap-3 pt-4 mt-4 border-t border-gray-200 dark:border-gray-800">
-            <Button variant="outline" onClick={() => setEditingDeadlineGoal(null)}>
+            <Button variant="outline" onClick={() => setEditingGoal(null)}>
               Cancelar
             </Button>
-            <Button variant="primary" onClick={handleUpdateDeadline}>
-              Salvar Novo Prazo
+            <Button variant="primary" onClick={handleUpdateGoal}>
+              Salvar Alterações
             </Button>
           </div>
         </div>
