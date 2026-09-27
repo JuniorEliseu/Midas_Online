@@ -49,7 +49,7 @@ export const SettingsView: React.FC = () => {
         </span>
       } subtitle="Parâmetros de sincronização das APIs gratuitas (AwesomeAPI & CoinGecko)">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 py-2">
-          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800">
+          <div className="p-4 rounded-xl bg-[#151515] border border-[#222222]">
             <span className="text-[11px] text-gray-400 uppercase font-semibold">Modo da Conexão</span>
             <div className="flex items-center gap-2 mt-1">
               <Badge variant={isOffline ? 'warning' : 'success'}>
@@ -59,7 +59,7 @@ export const SettingsView: React.FC = () => {
             <p className="text-[10px] text-gray-400 mt-2">Fonte: {quotesSource}</p>
           </div>
 
-          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800">
+          <div className="p-4 rounded-xl bg-[#151515] border border-[#222222]">
             <span className="text-[11px] text-gray-400 uppercase font-semibold">Última Sincronização</span>
             <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mt-1">
               {new Date(quotesUpdated).toLocaleTimeString('pt-BR')} ({formatDate(new Date(quotesUpdated).toISOString())})
@@ -75,7 +75,7 @@ export const SettingsView: React.FC = () => {
             </Button>
           </div>
 
-          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800">
+          <div className="p-4 rounded-xl bg-[#151515] border border-[#222222]">
             <span className="text-[11px] text-gray-400 uppercase font-semibold">Aparência do Sistema</span>
             <p className="text-sm font-bold text-gray-800 dark:text-gray-200 mt-1">
               {theme === 'dark' ? '🌙 Modo Escuro Premium (Ativo)' : '☀️ Modo Claro (Ativo)'}
@@ -89,7 +89,7 @@ export const SettingsView: React.FC = () => {
               Alternar Tema Agora
             </Button>
           </div>
-          <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800 col-span-full">
+          <div className="p-4 rounded-xl bg-[#151515] border border-[#222222] col-span-full">
             <span className="text-[11px] text-gray-400 uppercase font-semibold">Cor de Destaque (Tema)</span>
             <div className="flex flex-col gap-2 mt-3">
               <div 
@@ -124,7 +124,7 @@ export const SettingsView: React.FC = () => {
         </span>
       } subtitle="Caso as APIs falhem, ative esta opção para injetar manualmente o preço de mercado nas ferramentas do sistema (ex: DCA).">
         <div className="py-2 space-y-4">
-          <div className="flex items-center justify-between p-4 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200/60 dark:border-gray-800">
+          <div className="flex items-center justify-between p-4 rounded-xl bg-[#151515] border border-[#222222]">
             <div>
               <p className="text-sm font-bold text-gray-900 dark:text-white">Forçar Cotações Manuais</p>
               <p className="text-xs text-gray-500 mt-0.5">O sistema usará os valores abaixo e ignorará completamente as atualizações via API.</p>
@@ -142,7 +142,7 @@ export const SettingsView: React.FC = () => {
           </div>
 
           {manualPricingEnabled && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200 dark:border-amber-900/30">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-xl bg-[#151515] border border-[#222222]">
               {Array.from(new Set(['BTC', 'ETH', 'SOL', ...(customCryptos?.map(c => c.symbol) || [])])).map(asset => (
                 <Input
                   key={asset}

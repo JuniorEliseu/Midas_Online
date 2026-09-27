@@ -733,7 +733,7 @@ export const GoalsView: React.FC = () => {
                   <div>
                     <div className="flex items-start justify-between gap-2 mb-3">
                       <div className="flex items-center gap-3">
-                        <div className="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+                        <div className="p-2.5 rounded-xl bg-[#151515] border border-[#222222]">
                           {getIcon(goal.icon)}
                         </div>
                         <div>
@@ -772,7 +772,7 @@ export const GoalsView: React.FC = () => {
                     </div>
 
                     {/* Saldo da Caixinha */}
-                    <div className="mt-3 p-4 rounded-xl bg-gray-50/70 dark:bg-gray-900/50 border border-gray-200/50 dark:border-gray-800/70 space-y-2">
+                    <div className="mt-3 p-4 rounded-xl bg-[#151515] border border-[#222222] space-y-2">
                       <div className="flex justify-between items-baseline">
                         <span className="text-xs text-gray-400 font-semibold">Acumulado:</span>
                         <span className="text-xl font-extrabold text-gray-900 dark:text-white font-mono">
@@ -926,7 +926,7 @@ export const GoalsView: React.FC = () => {
           return (
             <div className="space-y-4">
               {/* Informações da Caixinha */}
-              <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60 space-y-2">
+              <div className="p-3 rounded-xl bg-[#151515] border border-[#222222] space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">Saldo Atual na Caixinha:</span>
                   <span className="text-sm font-black text-gray-900 dark:text-white font-mono">
@@ -1274,7 +1274,7 @@ export const GoalsView: React.FC = () => {
               </div>
 
               {/* Origem dos Recursos (Contas Alocadas) */}
-              <div className="p-3.5 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200 dark:border-gray-700/60 space-y-2.5">
+              <div className="p-3.5 rounded-xl bg-[#151515] border border-[#222222] space-y-2.5">
                 <p className="text-xs font-bold text-gray-700 dark:text-gray-300 flex items-center gap-1.5">
                   <Vault className="w-3.5 h-3.5 text-blue-500" /> Origem dos Fundos da Caixinha:
                 </p>

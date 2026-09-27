@@ -706,7 +706,7 @@ export const InvestmentsView: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 my-4 p-4 rounded-xl bg-gray-50/70 dark:bg-gray-900/60 border border-gray-200/50 dark:border-gray-800/60">
+                    <div className="grid grid-cols-2 gap-3 my-4 p-4 rounded-xl bg-[#151515] border border-[#222222]">
                       <div>
                         <p className="text-[11px] text-gray-400 uppercase font-semibold">Valor em Staking</p>
                         <p className="text-xl font-extrabold text-gray-900 dark:text-white font-mono mt-0.5">
@@ -990,7 +990,7 @@ export const InvestmentsView: React.FC = () => {
                       setSimPriceInitialA(3000); setSimPriceInitialB(1);
                       setSimPriceNewA(4500); setSimPriceNewB(1); // +50% no Token A
                     }}
-                    className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800/70 hover:bg-amber-500/10 text-xs font-medium text-left border border-gray-200 dark:border-gray-700 transition-colors"
+                    className="p-2 rounded-lg bg-[#151515] hover:bg-[#1f1f1f] text-xs font-medium text-left border border-[#222222] transition-colors"
                   >
                     📈 <strong>Token A sobe +50%</strong> (IL ≈ 2.02%)
                   </button>
@@ -1000,7 +1000,7 @@ export const InvestmentsView: React.FC = () => {
                       setSimPriceInitialA(150); setSimPriceInitialB(1);
                       setSimPriceNewA(75); setSimPriceNewB(1); // -50% no Token A
                     }}
-                    className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800/70 hover:bg-amber-500/10 text-xs font-medium text-left border border-gray-200 dark:border-gray-700 transition-colors"
+                    className="p-2 rounded-lg bg-[#151515] hover:bg-[#1f1f1f] text-xs font-medium text-left border border-[#222222] transition-colors"
                   >
                     📉 <strong>Token A cai -50%</strong> (IL ≈ 5.72%)
                   </button>
@@ -1010,7 +1010,7 @@ export const InvestmentsView: React.FC = () => {
                       setSimPriceInitialA(1); setSimPriceInitialB(1);
                       setSimPriceNewA(1); setSimPriceNewB(1); // Stable pool
                     }}
-                    className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800/70 hover:bg-amber-500/10 text-xs font-medium text-left border border-gray-200 dark:border-gray-700 transition-colors"
+                    className="p-2 rounded-lg bg-[#151515] hover:bg-[#1f1f1f] text-xs font-medium text-left border border-[#222222] transition-colors"
                   >
                     ⚖️ <strong>Pool de Stablecoins</strong> (IL = 0.00%)
                   </button>
@@ -1040,7 +1040,7 @@ export const InvestmentsView: React.FC = () => {
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 pt-6">
-                  <div className="p-4 rounded-xl bg-gray-900/60 border border-gray-800">
+                  <div className="p-4 rounded-xl bg-[#151515] border border-[#222222]">
                     <span className="text-xs font-bold text-gray-400 uppercase flex items-center gap-1.5">
                       🪙 Valor HODL (Apenas Segurar)
                     </span>
@@ -1052,7 +1052,7 @@ export const InvestmentsView: React.FC = () => {
                     </p>
                   </div>
 
-                  <div className="p-4 rounded-xl bg-blue-950/30 border border-blue-500/30">
+                  <div className="p-4 rounded-xl bg-[#151515] border border-[#222222]">
                     <span className="text-xs font-bold text-blue-400 uppercase flex items-center gap-1.5">
                       ⚖️ Valor Real no Pool (AMM X • Y = K)
                     </span>
@@ -1389,7 +1389,7 @@ export const InvestmentsView: React.FC = () => {
             const val = parseFloat(closeRetrievedAmount.replace(',', '.')) || 0;
             const diff = val - originalCost;
             return (
-              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200/80 dark:border-gray-700 text-xs space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#151515] border border-[#222222] text-xs space-y-2">
                 <div className="flex justify-between text-gray-500 dark:text-gray-400">
                   <span>Custo Aportado Original ({itemToClose.ticker || itemToClose.name}):</span>
                   <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(originalCost, itemToClose.currency, false)}</span>
@@ -1447,7 +1447,7 @@ export const InvestmentsView: React.FC = () => {
             const val = parseFloat(closeRetrievedAmount.replace(',', '.')) || 0;
             const diff = val - originalCost;
             return (
-              <div className="p-3.5 bg-gray-50 dark:bg-gray-800/70 rounded-xl border border-gray-200/80 dark:border-gray-700 text-xs space-y-2">
+              <div className="p-3.5 rounded-xl bg-[#151515] border border-[#222222] text-xs space-y-2">
                 <div className="flex justify-between text-gray-500 dark:text-gray-400">
                   <span>Valor Aportado Original na Pool ({itemToClose.protocol}):</span>
                   <span className="font-semibold text-gray-800 dark:text-gray-200">{formatCurrency(originalCost, 'USD', false)}</span>

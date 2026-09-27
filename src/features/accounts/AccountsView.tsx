@@ -562,7 +562,7 @@ export const AccountsView: React.FC = () => {
                 <div>
                   <div className="flex items-start justify-between mb-4">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+                      <div className="p-2.5 rounded-xl bg-[#151515] border border-[#222222]">
                         {getTypeIcon(account.type)}
                       </div>
                       <div>
@@ -596,7 +596,7 @@ export const AccountsView: React.FC = () => {
 
                   {/* Exibição de Saldo */}
                   <div className="mt-4 space-y-2">
-                    <div className="p-3 rounded-xl bg-gray-50/70 dark:bg-gray-900/50 border border-gray-200/50 dark:border-gray-800/70">
+                    <div className="p-3 rounded-xl bg-[#151515] border border-[#222222]">
                       <div className="flex-1 text-center py-2">
                         <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-1">
                           {account.type === 'cripto' ? 'Total (USDC)' : 'Saldo Atual'}
@@ -641,7 +641,7 @@ export const AccountsView: React.FC = () => {
                                   </div>
                                   
                                   {(idx + 1) % 4 === 0 && idx !== allSymbols.length - 1 && (
-                                    <div className="col-span-4 h-[1px] bg-gray-100 dark:bg-gray-800 my-1 w-full" />
+                                    <div className="col-span-4 h-[1px] bg-[#222222] my-1 w-full" />
                                   )}
                                 </React.Fragment>
                               );
@@ -653,7 +653,7 @@ export const AccountsView: React.FC = () => {
 
                     {hasDelegation && (
                       <div className="grid grid-cols-2 gap-2">
-                        <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-900/10 border border-amber-200/50 dark:border-amber-700/30">
+                        <div className="p-2.5 rounded-xl bg-[#151515] border border-[#222222]">
                           <p className="text-[9px] uppercase tracking-wider font-bold text-amber-600 dark:text-amber-500 mb-1">
                             Reservado (Caixinha)
                           </p>
@@ -661,7 +661,7 @@ export const AccountsView: React.FC = () => {
                             {formatCurrency(totalDelegatedNative, account.currency, privacyMode)}
                           </p>
                         </div>
-                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-900/10 border border-emerald-200/50 dark:border-emerald-700/30">
+                        <div className="p-2.5 rounded-xl bg-[#151515] border border-[#222222]">
                           <p className="text-[9px] uppercase tracking-wider font-bold text-emerald-600 dark:text-emerald-500 mb-1">
                             Livre p/ Uso
                           </p>
@@ -811,7 +811,7 @@ export const AccountsView: React.FC = () => {
           </div>
           
           {selectedType === 'cripto' ? (
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-[#151515] border border-[#222222]">
               <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...register('balBTC')} />
               <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...register('balETH')} />
               <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...register('balSOL')} />
@@ -910,7 +910,7 @@ export const AccountsView: React.FC = () => {
         title="Swap / Conversão de Criptomoeda"
       >
         <form onSubmit={handleSubSwap(handleSwapSubmit)} className="space-y-4">
-          <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+          <div className="p-4 rounded-lg bg-[#151515] border border-[#222222]">
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <Select
@@ -999,7 +999,7 @@ export const AccountsView: React.FC = () => {
           </p>
 
           {accounts.find(a => a.id === adjustAccountId)?.type === 'cripto' ? (
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-[#151515] border border-[#222222]">
               <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
               <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
               <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />

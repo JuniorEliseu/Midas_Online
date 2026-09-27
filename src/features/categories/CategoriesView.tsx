@@ -104,7 +104,7 @@ export const CategoriesView: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {list.map(cat => (
-            <div key={cat.id} className="flex items-center justify-between p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-100 dark:border-gray-800 group hover:border-gray-300 dark:hover:border-gray-600 transition-colors">
+            <div key={cat.id} className="flex items-center justify-between p-3 rounded-xl bg-[#151515] border border-[#222222] group hover:border-[#333333] transition-colors">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold shadow-sm" style={{ backgroundColor: cat.color }}>
                   {cat.name.charAt(0).toUpperCase()}
