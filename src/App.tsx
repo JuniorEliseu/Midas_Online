@@ -3,6 +3,7 @@ import { useAppStore } from '@/store/useAppStore';
 import { syncUserProfile, processFixedExpenses } from '@/services/db';
 import { Header } from '@/components/common/Header';
 import { Sidebar } from '@/components/common/Sidebar';
+import { BottomNav } from '@/components/common/BottomNav';
 import { Dashboard } from '@/features/dashboard/Dashboard';
 import { AccountsView } from '@/features/accounts/AccountsView';
 import { TransactionsView } from '@/features/transactions/TransactionsView';
@@ -97,10 +98,10 @@ export function App() {
       <Header />
 
       {/* Corpo Principal: Sidebar + Container Dinâmico de Conteúdo */}
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="flex-1 flex flex-col md:flex-row min-h-0">
         <Sidebar />
         
-        <main className="flex-1 px-4 sm:px-6 lg:px-8 py-6 max-w-7xl mx-auto w-full overflow-y-auto">
+        <main className="flex-1 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-7xl mx-auto w-full overflow-y-auto pb-24 md:pb-8">
           <Suspense fallback={
             <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
               <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
@@ -112,8 +113,11 @@ export function App() {
         </main>
       </div>
 
-      {/* Rodapé Institucional */}
-      <footer className="py-4 px-6 bg-white dark:bg-transparent border-t border-gray-200 dark:border-dark-border text-center text-xs text-gray-500 dark:text-gray-400">
+      {/* Barra de Navegação Inferior (Fixa para Telas Mobile) */}
+      <BottomNav />
+
+      {/* Rodapé Institucional (Oculto em telas menores para priorizar o espaço mobile) */}
+      <footer className="hidden md:block py-4 px-6 bg-white dark:bg-transparent border-t border-gray-200 dark:border-dark-border text-center text-xs text-gray-500 dark:text-gray-400">
         <p>
           <strong>Projeto Midas Wb</strong> &bull; Sistema Profissional de Planejamento Financeiro & Patrimônio
         </p>

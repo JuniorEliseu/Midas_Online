@@ -595,10 +595,11 @@ export const TransactionsView: React.FC = () => {
             Histórico completo de fluxo de caixa operado com paginação e filtros dinâmicos via TanStack Table.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <Button 
             onClick={exportToCSV} 
             variant="outline" 
+            className="w-full sm:w-auto justify-center"
             leftIcon={<Download className="w-4 h-4" />}
           >
             Relatório CSV
@@ -612,6 +613,7 @@ export const TransactionsView: React.FC = () => {
               setIsModalOpen(true);
             }} 
             variant="primary" 
+            className="w-full sm:w-auto justify-center"
             leftIcon={<Plus className="w-4 h-4" />}
           >
             Novo Lançamento
@@ -620,9 +622,9 @@ export const TransactionsView: React.FC = () => {
       </div>
 
       {/* TanStack Table Container */}
-      <Card className="p-6">
+      <Card className="p-3.5 sm:p-6">
         <div className="flex flex-col gap-4 mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="w-full sm:w-72">
               <Input
                 placeholder="Buscar por descrição ou categoria..."
@@ -635,7 +637,7 @@ export const TransactionsView: React.FC = () => {
               Mostrando <strong>{table.getRowModel().rows.length}</strong> de <strong>{filteredTransactions.length}</strong> registros
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4">
             <Select
               label=""
               value={filterType}
@@ -670,7 +672,124 @@ export const TransactionsView: React.FC = () => {
           </div>
         </div>
 
-        <div className="overflow-x-auto min-h-[360px]">
+        {/* Visualização Mobile em Cards Touch (sm:hidden) */}
+        <div className="sm:hidden min-h-[300px]">
+          {table.getRowModel().rows.length === 0 ? (
+            <div className="py-12 text-center text-gray-500 text-sm">
+              Nenhum registro encontrado correspondente ao filtro.
+            </div>
+          ) : (
+            <div className="divide-y divide-gray-200/50 dark:divide-gray-800/60">
+              {table.getRowModel().rows.map((row: any) => {
+                const tx = row.original;
+                const isDeFiYield = isYieldTransaction(tx);
+                const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
+                const isInc = tx.type === 'income' || isDeFiYield;
+                const isTrans = tx.type === 'transfer';
+                const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
+                const isNegative = tx.amount < 0;
+                const absAmount = Math.abs(tx.amount);
+                const acc = accounts.find((a: any) => String(a.id) === String(tx.accountId));
+                const destAcc = tx.destinationAccountId ? accounts.find((a: any) => String(a.id) === String(tx.destinationAccountId)) : undefined;
+                const curr = (tx.cryptoToken as Currency) || (acc ? acc.currency : 'BRL');
+
+                return (
+                  <div key={row.id} className="py-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        {isDeFiYield ? (
+                          <Badge variant={isNegative ? 'danger' : 'purple'} className="text-[10px] py-0.5 px-2">
+                            <Sparkles className="w-3 h-3 mr-1" /> {isNegative ? 'Rendimento Negativo' : 'Rendimento'}
+                          </Badge>
+                        ) : isPrincipalWithdrawal ? (
+                          <Badge variant="info" className="text-[10px] py-0.5 px-2">
+                            <ArrowDownLeft className="w-3 h-3 mr-1" /> Resgate
+                          </Badge>
+                        ) : tx.type === 'income' ? (
+                          <Badge variant="success" className="text-[10px] py-0.5 px-2">
+                            <ArrowUpRight className="w-3 h-3 mr-1" /> Entrada
+                          </Badge>
+                        ) : tx.type === 'transfer' ? (
+                          <Badge variant="info" className="text-[10px] py-0.5 px-2">
+                            Transferência
+                          </Badge>
+                        ) : isInvestment ? (
+                          <Badge variant="warning" className="text-[10px] py-0.5 px-2">
+                            <TrendingUp className="w-3 h-3 mr-1" /> Investimento
+                          </Badge>
+                        ) : (
+                          <Badge variant="danger" className="text-[10px] py-0.5 px-2">
+                            <ArrowDownRight className="w-3 h-3 mr-1" /> Saída
+                          </Badge>
+                        )}
+                        <span className="text-[11px] text-gray-400 font-medium">{formatDate(tx.date)}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => handleEditCategoryClick(tx)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-amber-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                          title="Alterar Categoria"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(tx.id)}
+                          className="p-1.5 rounded-lg text-gray-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors"
+                          title="Excluir Lançamento"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm truncate">
+                          {tx.description}
+                        </p>
+                        <p className="text-xs text-gray-400 truncate">
+                          {acc ? acc.name : 'Conta excluída'}
+                          {destAcc && <span className="text-blue-500 font-semibold"> ➔ {destAcc.name}</span>}
+                        </p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <p className={`text-sm font-extrabold ${
+                          isDeFiYield
+                            ? (isNegative ? 'text-rose-500' : 'text-purple-400')
+                            : isPrincipalWithdrawal
+                            ? 'text-sky-500'
+                            : isInc
+                            ? 'text-emerald-500'
+                            : isTrans
+                            ? 'text-blue-500'
+                            : isInvestment
+                            ? 'text-amber-500'
+                            : 'text-gray-800 dark:text-gray-200'
+                        }`}>
+                          {isDeFiYield
+                            ? (isNegative ? '- ' : '+ ')
+                            : (isInc || isPrincipalWithdrawal)
+                            ? '+ '
+                            : isTrans
+                            ? ''
+                            : '- '}
+                          {formatCurrency(absAmount, curr, privacyMode)}
+                        </p>
+                        <span className="inline-block text-[10px] font-medium px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200/50 dark:border-gray-700 mt-0.5">
+                          {tx.category}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Visualização Desktop em Tabela Completa (hidden sm:block) */}
+        <div className="hidden sm:block overflow-x-auto min-h-[360px]">
           <table className="w-full text-left border-collapse">
             <thead>
               {table.getHeaderGroups().map((headerGroup: any) => (
@@ -741,7 +860,7 @@ export const TransactionsView: React.FC = () => {
         title="Registrar Novo Lançamento Contábil"
       >
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Select
               label="Tipo de Lançamento"
               {...register('type')}

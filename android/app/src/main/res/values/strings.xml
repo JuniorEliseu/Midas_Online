@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Midas</string>
+    <string name="title_activity_main">Midas</string>
+    <string name="package_name">com.midas.app</string>
+    <string name="custom_url_scheme">com.midas.app</string>
+    <string name="default_web_client_id">65302304541-gseapt5bk7gsrkiptcdr9t0n0m3ahmol.apps.googleusercontent.com</string>
+</resources>

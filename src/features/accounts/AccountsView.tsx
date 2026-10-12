@@ -496,6 +496,7 @@ export const AccountsView: React.FC = () => {
         <Button
           onClick={() => setIsModalOpen(true)}
           variant="primary"
+          className="w-full sm:w-auto justify-center"
           leftIcon={<Plus className="w-4 h-4" />}
         >
           Nova Conta ou Carteira

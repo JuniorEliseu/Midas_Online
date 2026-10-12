@@ -31,3 +31,22 @@ ModoSAS.md
 modoDCA.md
 Cripto_rotation.md
 
+# Android & Mobile Security
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+google-services.json
+local.properties
+.gradle/
+*.apk
+*.aab
+android/app/build/
+android/build/
+android/.gradle/
+
+# Credentials & Secrets
+credentials.json
+service-account*.json
+serviceAccountKey*.json

@@ -1,10 +1,10 @@
-
+import React from 'react';
 import { useAppStore, type ActiveTab } from '@/store/useAppStore';
 import { auth } from '@/services/firebase';
-import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Trash2, Calendar, LogOut, Users, Tags, Target, Coins, RotateCcw } from 'lucide-react';
+import { LayoutDashboard, Wallet, ArrowLeftRight, Vault, TrendingUp, ShieldCheck, Sparkles, Calendar, LogOut, Users, Tags, Target, Coins, RotateCcw, X } from 'lucide-react';
 
 export const Sidebar: React.FC = () => {
-  const { activeTab, setActiveTab } = useAppStore();
+  const { activeTab, setActiveTab, isMobileMenuOpen, setMobileMenuOpen } = useAppStore();
 
   const navItems: Array<{ id: ActiveTab; label: string; icon: React.ReactNode; badge?: string }> = [
     { id: 'dashboard', label: 'Dashboard Principal', icon: <LayoutDashboard className="w-5 h-5" /> },
@@ -21,8 +21,8 @@ export const Sidebar: React.FC = () => {
     { id: 'family', label: 'Família', icon: <Users className="w-5 h-5" /> }
   ];
 
-  return (
-    <aside className="w-full md:w-64 flex-shrink-0 bg-[#0f0f0f] border-r border-[#1f1f1f] flex flex-col justify-between md:sticky md:top-16 md:h-[calc(100vh-4rem)] z-30">
+  const renderNavContent = () => (
+    <>
       <div className="flex-1 overflow-y-auto px-2 py-4 space-y-1 scrollbar-thin scrollbar-thumb-gray-300 dark:scrollbar-thumb-gray-800">
         <div className="px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">
           Workspaces
@@ -41,14 +41,14 @@ export const Sidebar: React.FC = () => {
               )}
               <button
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center justify-between px-4 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   isActive
-                    ? 'bg-[#1a1a1a] text-white'
-                    : 'text-gray-400 hover:bg-[#151515] hover:text-gray-200'
+                    ? 'bg-[#1a1a1a] text-white shadow-sm border border-amber-500/20'
+                    : 'text-gray-400 hover:bg-[#151515] hover:text-gray-200 active:scale-[0.98]'
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <span className={isActive ? 'text-white' : 'text-gray-400'}>
+                  <span className={isActive ? 'text-amber-400' : 'text-gray-400'}>
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
@@ -64,13 +64,13 @@ export const Sidebar: React.FC = () => {
         })}
       </div>
 
-      {/* Caixa de Informação do Projeto */}
-      <div className="p-4 border-t border-gray-200 dark:border-dark-border space-y-3 bg-white/30 dark:bg-dark-card/30">
+      {/* Caixa de Informação do Projeto e Logout */}
+      <div className="p-4 border-t border-[#1f1f1f] space-y-3 bg-[#0a0a0a]/50">
         <button
           onClick={() => auth.signOut()}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold text-gray-300 bg-gray-800/80 hover:bg-gray-700 active:bg-gray-600 transition-colors border border-gray-700/50"
         >
-          <LogOut className="w-4 h-4" />
+          <LogOut className="w-4 h-4 text-rose-400" />
           Sair da Conta (Logout)
         </button>
 
@@ -79,11 +79,56 @@ export const Sidebar: React.FC = () => {
             <Sparkles className="w-4 h-4 text-amber-400 animate-spin" style={{ animationDuration: '6s' }} />
             <span>App Sincronizado</span>
           </div>
-          <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-relaxed">
-            Seus dados agora são armazenados de forma segura na nuvem usando Firebase Firestore!
+          <p className="text-[11px] text-gray-400 leading-relaxed">
+            Seus dados são armazenados e sincronizados em tempo real no Firebase Firestore.
           </p>
         </div>
       </div>
-    </aside>
+    </>
+  );
+
+  return (
+    <>
+      {/* 1. Sidebar Desktop (Fixa e Idêntica à Original) */}
+      <aside className="hidden md:flex w-64 flex-shrink-0 bg-[#0f0f0f] border-r border-[#1f1f1f] flex-col justify-between sticky top-16 h-[calc(100vh-4rem)] z-30">
+        {renderNavContent()}
+      </aside>
+
+      {/* 2. Drawer Mobile (Off-canvas responsivo para Celular) */}
+      <div
+        onClick={() => setMobileMenuOpen(false)}
+        className={`fixed inset-0 bg-black/80 backdrop-blur-sm z-50 md:hidden transition-opacity duration-300 ${
+          isMobileMenuOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      />
+
+      <aside
+        className={`fixed top-0 bottom-0 left-0 w-[290px] max-w-[85vw] bg-[#0f0f0f] border-r border-[#1f1f1f] z-50 flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden shadow-2xl ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}
+      >
+        {/* Cabeçalho do Drawer */}
+        <div className="flex items-center justify-between p-4 border-b border-[#1f1f1f]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-gray-950 font-black text-base shadow-sm">
+              M
+            </div>
+            <div>
+              <h2 className="text-sm font-black text-white leading-tight">Midas</h2>
+              <p className="text-[7.5px] uppercase tracking-wider text-amber-400 font-bold">Menu & Módulos</p>
+            </div>
+          </div>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="p-1.5 text-gray-400 hover:text-white rounded-lg hover:bg-[#1a1a1a] transition-colors"
+            aria-label="Fechar Menu"
+          >
+            <X className="w-5 h-5 text-gray-400 hover:text-amber-400" />
+          </button>
+        </div>
+
+        {renderNavContent()}
+      </aside>
+    </>
   );
 };

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import type { BaseCurrency } from '@/types';
-import { Eye, EyeOff, Sun, Moon, Wifi, WifiOff, RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { Eye, EyeOff, Sun, Moon, Wifi, WifiOff, RefreshCw, TrendingUp, TrendingDown, Menu, X } from 'lucide-react';
 import { formatPercentage } from '@/utils/formatters';
 
 export const Header: React.FC = () => {
@@ -17,7 +17,9 @@ export const Header: React.FC = () => {
     isOffline,
     isRefreshingRates,
     refreshRates,
-    quotesSource
+    quotesSource,
+    isMobileMenuOpen,
+    toggleMobileMenu
   } = useAppStore();
 
   const currencies: BaseCurrency[] = ['BRL', 'USD', 'USDC', 'EUR'];
@@ -33,18 +35,30 @@ export const Header: React.FC = () => {
 
   return (
     <header className="sticky top-0 z-40 bg-white dark:bg-[#0A0A0A] border-b border-gray-200 dark:border-[#1A1A1A] shadow-none">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-16 gap-4">
-          {/* Logo / Título */}
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center shadow-md text-gray-950 font-black text-2xl tracking-tighter">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
+          {/* Logo / Título + Botão de Menu Mobile */}
+          <div className="flex items-center gap-2 sm:gap-3">
+            <button
+              onClick={toggleMobileMenu}
+              className="md:hidden p-2 -ml-1 text-gray-400 hover:text-white hover:bg-[#1A1A1A] rounded-lg transition-colors focus:outline-none"
+              aria-label="Abrir Menu Lateral"
+            >
+              {isMobileMenuOpen ? (
+                <X className="w-5 h-5 text-amber-500" />
+              ) : (
+                <Menu className="w-5 h-5" />
+              )}
+            </button>
+
+            <div className="w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center shadow-md text-gray-950 font-black text-xl sm:text-2xl tracking-tighter">
               M
             </div>
             <div className="flex flex-col justify-center">
-              <h1 className="text-xl font-black tracking-tight text-gray-900 dark:text-white leading-none mb-0.5">
+              <h1 className="text-lg sm:text-xl font-black tracking-tight text-gray-900 dark:text-white leading-none mb-0.5">
                 Midas
               </h1>
-              <p className="text-[8.5px] uppercase font-bold tracking-[0.2em] text-amber-500 dark:text-amber-400 whitespace-nowrap leading-none">
+              <p className="text-[7.5px] sm:text-[8.5px] uppercase font-bold tracking-[0.2em] text-amber-500 dark:text-amber-400 whitespace-nowrap leading-none">
                 Wealth & DeFi Tracker
               </p>
             </div>

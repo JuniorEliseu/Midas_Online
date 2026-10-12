@@ -36,27 +36,30 @@ export const Modal: React.FC<ModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div
-        className="fixed inset-0 bg-black/60 transition-opacity"
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
       <div
         className={clsx(
-          'relative w-full bg-white dark:bg-dark-card border border-gray-200 dark:border-dark-border rounded-2xl shadow-2xl overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200',
+          'relative w-full bg-white dark:bg-dark-card border-t sm:border border-gray-200 dark:border-dark-border rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden z-10 animate-in slide-in-from-bottom-6 sm:zoom-in-95 duration-200 max-h-[90vh] flex flex-col',
           maxWidth
         )}
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-dark-border bg-gray-50/50 dark:bg-gray-900/40">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-gray-200 dark:border-dark-border bg-gray-50/50 dark:bg-gray-900/40 flex-shrink-0">
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-4 bg-amber-500 rounded-full sm:hidden" />
+            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+          </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="p-6 max-h-[80vh] overflow-y-auto">{children}</div>
+        <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1">{children}</div>
       </div>
     </div>
   );

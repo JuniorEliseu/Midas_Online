@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useSignInWithEmailAndPassword, useCreateUserWithEmailAndPassword, useSignInWithGoogle, useSendPasswordResetEmail } from 'react-firebase-hooks/auth';
 import { auth } from '@/services/firebase';
+import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
+import { GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -12,31 +15,57 @@ export const AuthView: React.FC = () => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [capsLockOn, setCapsLockOn] = useState(false);
+  const [nativeGoogleLoading, setNativeGoogleLoading] = useState(false);
+  const [nativeGoogleError, setNativeGoogleError] = useState<any>(null);
   
   const [signInWithEmailAndPassword, user, loading, error] = useSignInWithEmailAndPassword(auth);
   const [createUserWithEmailAndPassword, userReg, loadingReg, errorReg] = useCreateUserWithEmailAndPassword(auth);
-  const [signInWithGoogle, userGoogle, loadingGoogle, errorGoogle] = useSignInWithGoogle(auth);
+  const [signInWithGoogleWeb, userGoogle, loadingGoogle, errorGoogle] = useSignInWithGoogle(auth);
   const [sendPasswordResetEmail, sendingReset, errorReset] = useSendPasswordResetEmail(auth);
+  
+  const handleGoogleSignIn = async () => {
+    setNativeGoogleError(null);
+    if (Capacitor.isNativePlatform()) {
+      try {
+        setNativeGoogleLoading(true);
+        const result = await FirebaseAuthentication.signInWithGoogle();
+        const idToken = result.credential?.idToken;
+        if (idToken) {
+          const credential = GoogleAuthProvider.credential(idToken);
+          await signInWithCredential(auth, credential);
+        }
+      } catch (err: any) {
+        console.error('Erro no login nativo com o Google:', err);
+        setNativeGoogleError(err);
+      } finally {
+        setNativeGoogleLoading(false);
+      }
+    } else {
+      signInWithGoogleWeb();
+    }
+  };
   
   const [isResetPassword, setIsResetPassword] = useState(false);
   const [resetSent, setResetSent] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanEmail = email.trim();
     if (isLogin) {
-      signInWithEmailAndPassword(email, password);
+      signInWithEmailAndPassword(cleanEmail, password);
     } else {
-      createUserWithEmailAndPassword(email, password);
+      createUserWithEmailAndPassword(cleanEmail, password);
     }
   };
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) {
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
       alert('Por favor, informe seu e-mail para recuperar a senha.');
       return;
     }
-    const success = await sendPasswordResetEmail(email);
+    const success = await sendPasswordResetEmail(cleanEmail);
     if (success) {
       setResetSent(true);
     }
@@ -46,7 +75,7 @@ export const AuthView: React.FC = () => {
     setCapsLockOn(e.getModifierState('CapsLock'));
   };
 
-  const currentError = error || errorReg || errorGoogle || errorReset;
+  const currentError = error || errorReg || errorGoogle || errorReset || nativeGoogleError;
 
   const getFriendlyErrorMessage = (err: any) => {
     if (!err) return null;
@@ -60,7 +89,7 @@ export const AuthView: React.FC = () => {
     if (code.includes('popup-closed-by-user')) return 'O login com o Google foi cancelado.';
     if (code.includes('configuration-not-found')) return 'O método de login não está ativado no servidor.';
     
-    return 'Ocorreu um erro inesperado. Tente novamente.';
+    return err.message || err.code || 'Ocorreu um erro inesperado. Tente novamente.';
   };
 
   return (
@@ -78,7 +107,7 @@ export const AuthView: React.FC = () => {
           <p className="text-gray-500 dark:text-gray-400 mt-2">Seu patrimônio, sincronizado e seguro na nuvem.</p>
         </div>
 
-        <Card className="animate-in zoom-in-95 duration-500 p-8 shadow-2xl shadow-gray-900/5 border border-gray-200/50 dark:border-gray-800/50 backdrop-blur-xl bg-white/80 dark:bg-gray-900/80">
+        <Card className="animate-in zoom-in-95 duration-500 p-5 sm:p-8 shadow-2xl shadow-gray-900/5 border border-gray-200/50 dark:border-gray-800/50 backdrop-blur-xl bg-white/80 dark:bg-gray-900/80">
           {isResetPassword ? (
             <>
               <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-2 text-center">
@@ -231,8 +260,8 @@ export const AuthView: React.FC = () => {
               type="button"
               variant="outline"
               className="w-full justify-center h-11 text-sm bg-white dark:bg-gray-800"
-              onClick={() => signInWithGoogle()}
-              isLoading={loadingGoogle}
+              onClick={handleGoogleSignIn}
+              isLoading={loadingGoogle || nativeGoogleLoading}
               leftIcon={
                 <svg className="w-5 h-5" viewBox="0 0 24 24">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />

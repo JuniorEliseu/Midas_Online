@@ -848,7 +848,7 @@ export const Dashboard: React.FC = () => {
           subtitle={`Análise de fontes de entrada e saída (Últimos ${chartTimeframe} meses)`}
           action={timeframeSelector}
         >
-          <div className="grid grid-cols-2 gap-4 h-[300px] mt-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
             <div className="flex flex-col items-center">
               <span className="text-xs font-bold text-emerald-500 mb-2">Entradas (Ganhos)</span>
               <div className="w-full h-[250px]">
@@ -865,7 +865,7 @@ export const Dashboard: React.FC = () => {
         </Card>
       </div>
 
-      {/* Tabela de Lançamentos Recentes */}
+      {/* Lançamentos & Transações Recentes */}
       <Card 
         title="Lançamentos & Transações Recentes" 
         subtitle="Movimentações geradas nas contas e carteiras"
@@ -883,73 +883,129 @@ export const Dashboard: React.FC = () => {
         {recentTransactions.length === 0 ? (
           <p className="text-center py-8 text-sm text-gray-500">Nenhum lançamento registrado no momento.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="border-b border-gray-200/60 dark:border-gray-800/80 text-gray-400 font-semibold text-xs">
-                  <th className="pb-3">Tipo / Data</th>
-                  <th className="pb-3">Descrição</th>
-                  <th className="pb-3">Categoria</th>
-                  <th className="pb-3 text-right">Valor</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-200/40 dark:divide-gray-800/50">
-                {recentTransactions.map((tx) => {
-                  const isIncome = tx.type === 'income' && tx.category !== 'Saque de Investimento';
-                  const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
-                  const isTransfer = tx.type === 'transfer';
-                  const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
-                  const isDeFiYield = isYieldTransaction(tx);
-                  const account = accounts.find(a => String(a.id) === String(tx.accountId));
-                  const curr = (tx.cryptoToken as Currency) || (account ? account.currency : 'BRL');
-                  
-                  return (
-                    <tr key={tx.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
-                      <td className="py-3.5 pr-4 whitespace-nowrap">
-                        <div className="flex items-center gap-2.5">
-                          <div className={`p-2 rounded-xl ${
-                            isDeFiYield
-                              ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
-                              : isPrincipalWithdrawal
-                              ? 'bg-sky-500/15 text-sky-500 border border-sky-500/30'
-                              : isIncome 
-                              ? 'bg-emerald-500/10 text-emerald-500' 
-                              : isTransfer 
-                              ? 'bg-blue-500/10 text-blue-500' 
-                              : isInvestment
-                              ? 'bg-amber-500/10 text-amber-500' 
-                              : 'bg-rose-500/10 text-rose-500'
-                          }`}>
-                            {isDeFiYield ? <Sparkles className="w-4 h-4" /> : isPrincipalWithdrawal ? <ArrowDownLeft className="w-4 h-4" /> : isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+          <>
+            {/* Visualização Mobile em Cards (Touch-friendly, sem rolagem lateral) */}
+            <div className="sm:hidden divide-y divide-gray-200/40 dark:divide-gray-800/60">
+              {recentTransactions.map((tx) => {
+                const isIncome = tx.type === 'income' && tx.category !== 'Saque de Investimento';
+                const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
+                const isTransfer = tx.type === 'transfer';
+                const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
+                const isDeFiYield = isYieldTransaction(tx);
+                const account = accounts.find(a => String(a.id) === String(tx.accountId));
+                const curr = (tx.cryptoToken as Currency) || (account ? account.currency : 'BRL');
+
+                return (
+                  <div key={tx.id} className="py-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className={`p-2 rounded-xl flex-shrink-0 ${
+                        isDeFiYield
+                          ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
+                          : isPrincipalWithdrawal
+                          ? 'bg-sky-500/15 text-sky-500 border border-sky-500/30'
+                          : isIncome 
+                          ? 'bg-emerald-500/10 text-emerald-500' 
+                          : isTransfer 
+                          ? 'bg-blue-500/10 text-blue-500' 
+                          : isInvestment
+                          ? 'bg-amber-500/10 text-amber-500' 
+                          : 'bg-rose-500/10 text-rose-500'
+                      }`}>
+                        {isDeFiYield ? <Sparkles className="w-4 h-4" /> : isPrincipalWithdrawal ? <ArrowDownLeft className="w-4 h-4" /> : isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900 dark:text-gray-100 text-xs truncate">
+                          {tx.description}
+                        </p>
+                        <p className="text-[10px] text-gray-400 truncate">
+                          {account ? account.name : 'Conta Geral'} &bull; {formatDate(tx.date)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="text-right flex-shrink-0">
+                      <span className={`text-xs font-bold block ${
+                        isDeFiYield ? (tx.amount < 0 ? 'text-rose-500' : 'text-purple-400') : isPrincipalWithdrawal ? 'text-sky-500' : isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'
+                      }`}>
+                        {isDeFiYield ? (tx.amount < 0 ? '- ' : '+ ') : (isIncome || isPrincipalWithdrawal) ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(Math.abs(tx.amount), curr, privacyMode)}
+                      </span>
+                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 dark:bg-gray-800 text-gray-500 border border-gray-200/50 dark:border-gray-700">
+                        {tx.category}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Visualização Desktop em Tabela Completa */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="border-b border-gray-200/60 dark:border-gray-800/80 text-gray-400 font-semibold text-xs">
+                    <th className="pb-3">Tipo / Data</th>
+                    <th className="pb-3">Descrição</th>
+                    <th className="pb-3">Categoria</th>
+                    <th className="pb-3 text-right">Valor</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200/40 dark:divide-gray-800/50">
+                  {recentTransactions.map((tx) => {
+                    const isIncome = tx.type === 'income' && tx.category !== 'Saque de Investimento';
+                    const isPrincipalWithdrawal = tx.category === 'Saque de Investimento';
+                    const isTransfer = tx.type === 'transfer';
+                    const isInvestment = tx.type === 'expense' && tx.category === 'Investimentos';
+                    const isDeFiYield = isYieldTransaction(tx);
+                    const account = accounts.find(a => String(a.id) === String(tx.accountId));
+                    const curr = (tx.cryptoToken as Currency) || (account ? account.currency : 'BRL');
+                    
+                    return (
+                      <tr key={tx.id} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 transition-colors">
+                        <td className="py-3.5 pr-4 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <div className={`p-2 rounded-xl ${
+                              isDeFiYield
+                                ? 'bg-purple-500/15 text-purple-400 border border-purple-500/30'
+                                : isPrincipalWithdrawal
+                                ? 'bg-sky-500/15 text-sky-500 border border-sky-500/30'
+                                : isIncome 
+                                ? 'bg-emerald-500/10 text-emerald-500' 
+                                : isTransfer 
+                                ? 'bg-blue-500/10 text-blue-500' 
+                                : isInvestment
+                                ? 'bg-amber-500/10 text-amber-500' 
+                                : 'bg-rose-500/10 text-rose-500'
+                            }`}>
+                              {isDeFiYield ? <Sparkles className="w-4 h-4" /> : isPrincipalWithdrawal ? <ArrowDownLeft className="w-4 h-4" /> : isIncome ? <ArrowUpRight className="w-4 h-4" /> : isTransfer ? <Plus className="w-4 h-4" /> : isInvestment ? <TrendingUp className="w-4 h-4" /> : <ArrowDownRight className="w-4 h-4" />}
+                            </div>
+                            <div>
+                              <p className="font-semibold text-gray-800 dark:text-gray-200 text-xs uppercase">
+                                {isDeFiYield ? 'Rendimento' : isPrincipalWithdrawal ? 'Resgate' : isIncome ? 'Entrada' : isTransfer ? 'Transferência' : isInvestment ? 'Investimento' : 'Saída'}
+                              </p>
+                              <p className="text-[11px] text-gray-400">{formatDate(tx.date)}</p>
+                            </div>
                           </div>
-                          <div>
-                            <p className="font-semibold text-gray-800 dark:text-gray-200 text-xs uppercase">
-                              {isDeFiYield ? 'Rendimento' : isPrincipalWithdrawal ? 'Resgate' : isIncome ? 'Entrada' : isTransfer ? 'Transferência' : isInvestment ? 'Investimento' : 'Saída'}
-                            </p>
-                            <p className="text-[11px] text-gray-400">{formatDate(tx.date)}</p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <p className="font-medium text-gray-800 dark:text-gray-200">{tx.description}</p>
-                        <p className="text-xs text-gray-400">{account ? account.name : 'Conta Geral'}</p>
-                      </td>
-                      <td className="py-3.5 pr-4">
-                        <Badge variant={isDeFiYield ? 'purple' : isPrincipalWithdrawal ? 'info' : isIncome ? 'success' : isTransfer ? 'info' : isInvestment ? 'warning' : 'default'}>
-                          {tx.category}
-                        </Badge>
-                      </td>
-                      <td className="py-3.5 text-right font-bold whitespace-nowrap">
-                        <span className={isDeFiYield ? (tx.amount < 0 ? 'text-rose-500 font-extrabold' : 'text-purple-400 font-extrabold') : isPrincipalWithdrawal ? 'text-sky-500 font-extrabold' : isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'}>
-                          {isDeFiYield ? (tx.amount < 0 ? '- ' : '+ ') : (isIncome || isPrincipalWithdrawal) ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(Math.abs(tx.amount), curr, privacyMode)}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <p className="font-medium text-gray-800 dark:text-gray-200">{tx.description}</p>
+                          <p className="text-xs text-gray-400">{account ? account.name : 'Conta Geral'}</p>
+                        </td>
+                        <td className="py-3.5 pr-4">
+                          <Badge variant={isDeFiYield ? 'purple' : isPrincipalWithdrawal ? 'info' : isIncome ? 'success' : isTransfer ? 'info' : isInvestment ? 'warning' : 'default'}>
+                            {tx.category}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 text-right font-bold whitespace-nowrap">
+                          <span className={isDeFiYield ? (tx.amount < 0 ? 'text-rose-500 font-extrabold' : 'text-purple-400 font-extrabold') : isPrincipalWithdrawal ? 'text-sky-500 font-extrabold' : isIncome ? 'text-emerald-500' : isTransfer ? 'text-blue-500' : isInvestment ? 'text-amber-500' : 'text-gray-800 dark:text-gray-200'}>
+                            {isDeFiYield ? (tx.amount < 0 ? '- ' : '+ ') : (isIncome || isPrincipalWithdrawal) ? '+ ' : isTransfer ? '' : '- '}{formatCurrency(Math.abs(tx.amount), curr, privacyMode)}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </Card>
     </div>

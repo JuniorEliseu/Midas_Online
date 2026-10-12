@@ -567,10 +567,11 @@ export const GoalsView: React.FC = () => {
             Alocação virtual de saldos reservados dentro de contas bancárias ou carteiras de cripto sem bloquear liquidez.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-col sm:flex-row gap-2 w-full sm:w-auto">
           <Button 
             onClick={() => setIsIdeaModalOpen(true)}
             variant="outline" 
+            className="w-full sm:w-auto justify-center"
             leftIcon={<Lightbulb className="w-4 h-4" />}
           >
             Nova Ideia
@@ -582,6 +583,7 @@ export const GoalsView: React.FC = () => {
               setIsNewModalOpen(true);
             }}
             variant="gold" 
+            className="w-full sm:w-auto justify-center"
             leftIcon={<Plus className="w-4 h-4" />}
           >
             Nova Caixinha

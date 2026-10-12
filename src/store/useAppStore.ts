@@ -30,6 +30,11 @@ interface AppState {
   removeCustomCrypto: (id: string) => void;
   updateCustomCrypto: (crypto: CustomCrypto) => void;
 
+  // Mobile Navigation
+  isMobileMenuOpen: boolean;
+  setMobileMenuOpen: (open: boolean) => void;
+  toggleMobileMenu: () => void;
+
   // Actions
   toggleTheme: () => void;
   setThemeHue: (hue: number) => void;
@@ -74,6 +79,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   quotesSource: 'Carregando...',
   isRefreshingRates: false,
   activeHouseholdId: null,
+  isMobileMenuOpen: false,
 
   manualPricingEnabled: initialManualEnabled,
   manualQuotes: initialManualQuotes,
@@ -140,8 +146,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ privacyMode: next });
   },
 
+  setMobileMenuOpen: (open: boolean) => set({ isMobileMenuOpen: open }),
+  toggleMobileMenu: () => set((state) => ({ isMobileMenuOpen: !state.isMobileMenuOpen })),
+
   setActiveTab: (activeTab: ActiveTab) => {
-    set({ activeTab });
+    set({ activeTab, isMobileMenuOpen: false });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   },
 

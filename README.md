@@ -113,6 +113,169 @@ npm run build
 A pasta `/dist/` gerada pode ser enviada diretamente para a hospedagem. O lado do cliente fará todas as requisições autenticadas para o servidor do Firebase.
 
 ---
+
+## 8. Guia Completo de Configuração do Firebase (Web & Android)
+
+Para que a sincronização em tempo real e o login via Google funcionem perfeitamente no navegador e no aplicativo Android instalado, conectando à mesma conta e base de dados criada no PC, siga este roteiro de configuração:
+
+### Passo 1: Criar o Projeto Firebase
+1. Acesse o [Firebase Console](https://console.firebase.google.com/) e autentique-se com sua conta Google.
+2. Clique em **"Adicionar projeto"** e defina um nome para o seu projeto.
+3. O Google Analytics é opcional; finalize clicando em **"Criar projeto"**.
+
+### Passo 2: Registrar a Aplicação Web
+1. Na visão geral do projeto, clique no ícone da Web (`</>`).
+2. Digite um apelido para o app (ex: `Midas Web`) e clique em **Registrar app**.
+3. Copie as credenciais do bloco `firebaseConfig` para o arquivo `.env` na raiz do projeto (use o `.env.example` como modelo):
+   ```env
+   VITE_FIREBASE_API_KEY=sua_api_key_aqui
+   VITE_FIREBASE_AUTH_DOMAIN=seu-projeto.firebaseapp.com
+   VITE_FIREBASE_PROJECT_ID=seu-projeto-id
+   VITE_FIREBASE_STORAGE_BUCKET=seu-projeto.firebasestorage.app
+   VITE_FIREBASE_MESSAGING_SENDER_ID=seu_sender_id
+   VITE_FIREBASE_APP_ID=seu_app_id
+   ```
+
+### Passo 3: Ativar Authentication (Google Sign-In)
+1. No menu lateral, acesse **Criação > Authentication**.
+2. Clique em **Começar** e, na aba **Método de login** (Sign-in method), selecione **Google**.
+3. Ative a chave **Ativar**, defina o e-mail de suporte e clique em **Salvar**.
+4. *(Importante)*: Após salvar, clique novamente sobre o provedor **Google** e expanda a seção **"Configuração do SDK da Web"**. Anote o seu **ID do cliente da Web** (`seu_numero-seu_hash.apps.googleusercontent.com`), pois ele será usado na configuração do Android.
+
+### Passo 4: Configurar o Firestore Database
+1. No menu lateral, vá em **Criação > Firestore Database** e clique em **Criar banco de dados**.
+2. Selecione a região mais próxima da sua localização (ex: `southamerica-east1` ou `us-central1`).
+3. Na aba **Regras**, configure as permissões para usuários autenticados:
+   ```javascript
+   rules_version = '2';
+   service cloud.firestore {
+     match /databases/{database}/documents {
+       match /{document=**} {
+         allow read, write: if request.auth != null;
+       }
+     }
+   }
+   ```
+4. Clique em **Publicar**.
+
+### Passo 5: Registrar o Aplicativo Android no Firebase Console
+Para que o celular sincronize com a mesma conta e banco de dados do PC:
+1. No Firebase Console, acesse **Configurações do Projeto** (ícone de engrenagem) > aba **Geral**.
+2. Na seção "Seus aplicativos", clique em **Adicionar app** e selecione o ícone do **Android**.
+3. No campo **Nome do pacote Android**, insira exatamente:
+   ```text
+   com.midas.app
+   ```
+4. Dê um apelido (ex: `Midas Android`).
+5. **Certificados de assinatura (SHA-1 e SHA-256)**:
+   - Cadastre o SHA-1 e SHA-256 da sua keystore (veja o Passo 6 para obtê-los).
+6. Faça o download do arquivo oficial **`google-services.json`** e salve-o na pasta:
+   ```text
+   android/app/google-services.json
+   ```
+   *(Este arquivo contém as credenciais do seu projeto e é estritamente ignorado pelo `.gitignore` por segurança).*
+
+### Passo 6: Gerar Keystore e Obter Impressões Digitais (SHA-1 e SHA-256)
+O Google Play Services no Android exige que os certificados de assinatura do aplicativo estejam registrados no Firebase para autorizar o login:
+
+1. **Gerar sua Keystore de Assinatura (se for criar uma nova)**:
+   ```powershell
+   keytool -genkey -v -keystore "%USERPROFILE%/.android/midas_keystore.jks" -alias midas_key -keyalg RSA -keysize 2048 -validity 10000 -storepass sua_senha -keypass sua_senha
+   ```
+2. **Consultar as impressões digitais da Keystore**:
+   ```powershell
+   keytool -list -v -keystore "%USERPROFILE%/.android/midas_keystore.jks" -storepass sua_senha
+   ```
+   *(Ou se for usar a chave padrão de debug: `keytool -list -v -keystore "%USERPROFILE%/.android/debug.keystore" -storepass android`)*
+3. Copie o código da linha **SHA1** e da linha **SHA256**.
+4. No Firebase Console (**Configurações do Projeto > Seus Aplicativos > App Android**), clique em **Adicionar impressão digital** e cole o SHA-1 e o SHA-256.
+
+### Passo 7: Configurar Client ID no Android
+Com o **ID do cliente da Web** obtido no Passo 3 (`exemplo: 123456789-abcdef.apps.googleusercontent.com`):
+
+1. **Em `android/app/src/main/res/values/strings.xml`**:
+   Adicione a linha com o seu Web Client ID:
+   ```xml
+   <string name="default_web_client_id">SEU_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+   ```
+
+2. **Em `android/app/src/main/AndroidManifest.xml`**:
+   Configure o intent filter de redirecionamento OAuth com o esquema invertido:
+   ```xml
+   <intent-filter>
+       <action android:name="android.intent.action.VIEW" />
+       <category android:name="android.intent.category.DEFAULT" />
+       <category android:name="android.intent.category.BROWSABLE" />
+       <data android:scheme="com.googleusercontent.apps.SEU_CLIENT_ID_SEM_SUFIXO" />
+   </intent-filter>
+   ```
+
+---
+
+## 9. Guia de Compilação do Aplicativo Android (APK Local Instalável)
+
+Você pode compilar diretamente um arquivo `.apk` assinado e instalá-lo em qualquer smartphone sem precisar publicar na Google Play Store:
+
+### Pré-requisitos
+- **Java JDK 17 ou 21** instalado.
+- **Android SDK** configurado na máquina.
+- Arquivo `google-services.json` posicionado em `android/app/google-services.json`.
+
+### Passo a Passo de Compilação
+
+1. **Compilar a aplicação web e sincronizar com o projeto nativo**:
+   ```powershell
+   npm run build
+   npx cap sync android
+   ```
+
+2. **Compilar o APK Release**:
+   No terminal na raiz do projeto:
+   ```powershell
+   cd android
+   .\gradlew assembleRelease
+   ```
+   *(Ou no Linux/macOS: `./gradlew assembleRelease`)*
+
+3. **Localização do APK gerado**:
+   O instalador estará disponível em:
+   ```text
+   android/app/build/outputs/apk/release/app-release.apk
+   ```
+
+4. **Como instalar no smartphone**:
+   - Transfira o arquivo `app-release.apk` para o celular (via cabo USB, Google Drive, WhatsApp, etc.).
+   - Abra o arquivo `.apk` no aparelho.
+   - Autorize a opção **"Permitir desta fonte"** (Instalação de apps de fontes desconhecidas).
+   - Conclua a instalação. O aplicativo abrirá com navegação nativa e sincronização na nuvem com a dashboard do PC.
+
+### Solução de Problemas Comuns (Troubleshooting)
+- **Erro `28444` (Developer console is not set up correctly):**
+  - Significa que o SHA-1 ou SHA-256 do certificado usado para assinar o APK não está cadastrado no app Android no Firebase Console.
+  - Verifique também se a tela de permissão OAuth (Google Cloud Console > APIs e Serviços > Tela de consentimento) está em modo "Teste". Se estiver, adicione o seu e-mail aos "Usuários de teste".
+- **Tela branca ao autenticar:**
+  - O aplicativo utiliza autenticação nativa via `@capacitor-firebase/authentication`. Certifique-se de que o `google-services.json` está na pasta `android/app/` para que o plugin nativo inicialize corretamente.
+- **Versão do Java no Gradle:**
+  - Caso haja incompatibilidade com a versão do Java instalada, configure o caminho da sua JDK no arquivo `android/gradle.properties` através da propriedade `org.gradle.java.home`.
+
+---
+
+## 10. Segurança, Proteção de Chaves & .gitignore
+
+Para manter o repositório seguro e evitar vazamento acidental de credenciais em serviços de hospedagem de código (como GitHub):
+
+1. **Credenciais e Chaves de Assinatura Protegidas**:
+   - Arquivos de keystore (`*.jks`, `*.keystore`, `*.p12`, `*.key`) estão explicitamente incluídos no `.gitignore`. Nunca faça commit da sua chave privada de assinatura.
+   - O arquivo `google-services.json` e arquivos de contas de serviço (`service-account*.json`) estão devidamente ignorados.
+   - O arquivo de variáveis de ambiente `.env` nunca deve ser versionado; use apenas o `.env.example` como modelo público.
+2. **Comunicação 100% Criptografada (HTTPS)**:
+   - Todas as requisições de rede da aplicação (cotações de moedas, Binance, CoinGecko, AwesomeAPI, Firebase Auth e Firestore) utilizam canais criptografados via protocolo `https://`.
+   - Nenhuma informação financeira, credencial de usuário ou token trafega por conexões HTTP em texto claro.
+3. **Webhooks e Chaves Administrativas**:
+   - A aplicação cliente não contém webhooks secretos ou chaves mestras de banco de dados (`service_role` ou chave privada de servidor).
+   - A segurança do banco de dados é garantida pelo modelo de segurança declarativo do **Firestore Security Rules** baseado no `request.auth.uid`.
+
+---
 ---
 
 <a name="english-version"></a>
@@ -292,8 +455,107 @@ VITE_FIREBASE_APP_ID=1:123456...:web:abcde...
 ```
 *(Make sure not to include quotation marks `"` around the values).*
 
-### Step 6: Run the Project
-With the database ready and the `.env` filled, you can finally run the project:
+### Step 6: Run the Project (Web)
+With the database ready and the `.env` filled, you can run the web project:
 1. Run `npm install` in your terminal if you haven't already.
 2. Run `npm run dev`.
 3. Open `http://localhost:5173`, click on "Login with Google", and start using your own instance of Midas!
+
+### Step 7: Register Android App in Firebase Console
+For native Android Google Sign-In and cloud sync to work:
+1. In the Firebase Console, navigate to **Project settings** (gear icon) > **General** tab.
+2. In the "Your apps" section, click **Add app** and select **Android**.
+3. In **Android package name**, enter:
+   ```text
+   com.midas.app
+   ```
+4. Set an app nickname (e.g., `Midas Android`).
+5. Download `google-services.json` and place it in:
+   ```text
+   android/app/google-services.json
+   ```
+
+### Step 8: Generate Keystore & Obtain Fingerprints (SHA-1 & SHA-256)
+Google Auth requires your signing certificate fingerprints to be registered:
+1. **Generate your Signing Keystore (if creating a new one)**:
+   ```powershell
+   keytool -genkey -v -keystore "%USERPROFILE%/.android/midas_keystore.jks" -alias midas_key -keyalg RSA -keysize 2048 -validity 10000 -storepass your_password -keypass your_password
+   ```
+2. **Retrieve SHA-1 and SHA-256 Fingerprints**:
+   ```powershell
+   keytool -list -v -keystore "%USERPROFILE%/.android/midas_keystore.jks" -storepass your_password
+   ```
+   *(Or for default debug key: `keytool -list -v -keystore "%USERPROFILE%/.android/debug.keystore" -storepass android`)*
+3. Copy both the **SHA1** and **SHA256** values.
+4. In the Firebase Console (**Project settings > Your apps > Android app**), click **Add fingerprint** and paste both SHA-1 and SHA-256.
+
+### Step 9: Configure Web Client ID in Android
+Using your **Web Client ID** from Firebase Authentication (Sign-in method > Google > Web SDK configuration):
+1. In `android/app/src/main/res/values/strings.xml`, set:
+   ```xml
+   <string name="default_web_client_id">YOUR_WEB_CLIENT_ID.apps.googleusercontent.com</string>
+   ```
+2. In `android/app/src/main/AndroidManifest.xml`, configure the OAuth intent-filter:
+   ```xml
+   <intent-filter>
+       <action android:name="android.intent.action.VIEW" />
+       <category android:name="android.intent.category.DEFAULT" />
+       <category android:name="android.intent.category.BROWSABLE" />
+       <data android:scheme="com.googleusercontent.apps.YOUR_WEB_CLIENT_ID_WITHOUT_SUFFIX" />
+   </intent-filter>
+   ```
+
+---
+
+## 9. Android Build Guide (Local Installable APK)
+
+You don't need Google Play Store distribution to run the app on your smartphone. You can build a release `.apk` directly:
+
+### Prerequisites
+- **Java JDK 17 or 21** installed.
+- **Android SDK** configured.
+- `google-services.json` placed inside `android/app/google-services.json`.
+
+### Build Steps
+
+1. **Build Web Assets & Sync with Capacitor**:
+   ```powershell
+   npm run build
+   npx cap sync android
+   ```
+
+2. **Assemble Release APK**:
+   ```powershell
+   cd android
+   .\gradlew assembleRelease
+   ```
+   *(Or on Linux/macOS: `./gradlew assembleRelease`)*
+
+3. **Output Location**:
+   The generated APK is located at:
+   ```text
+   android/app/build/outputs/apk/release/app-release.apk
+   ```
+
+4. **Smartphone Installation**:
+   - Send `app-release.apk` to your Android device (via USB, Google Drive, or messaging apps).
+   - Tap the `.apk` file on your device.
+   - When prompted, allow "Install from Unknown Sources".
+   - Tap **Install**.
+
+---
+
+## 10. Security Guidelines & .gitignore Protection
+
+To prevent sensitive leaks on version control platforms (e.g., GitHub):
+
+1. **Protected Signing Keys & Credentials**:
+   - Keystore files (`*.jks`, `*.keystore`, `*.p12`, `*.key`) are strictly ignored in `.gitignore`.
+   - `google-services.json` and service account files (`service-account*.json`) are excluded.
+   - `.env` files are ignored; only `.env.example` is committed.
+2. **Encrypted Communications (HTTPS)**:
+   - All external endpoints (Binance, CoinGecko, AwesomeAPI, Firestore, Firebase Auth) strictly enforce `https://`.
+   - Cleartext HTTP transmission of financial figures or auth tokens is prohibited.
+3. **No Embedded Master Secrets**:
+   - Client code contains no privileged webhooks or admin service keys. Access control is enforced at the database level by Firestore Security Rules.
+
