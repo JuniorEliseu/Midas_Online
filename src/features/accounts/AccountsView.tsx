@@ -74,6 +74,7 @@ export const AccountsView: React.FC = () => {
   // Estados para Ajuste de Saldo
   const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
   const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
+  const [adjustAccount, setAdjustAccount] = useState<Account | null>(null);
 
   // Conversor Multimodal Rápido
   const [calcAmount, setCalcAmount] = useState<string>('100');
@@ -215,7 +216,7 @@ export const AccountsView: React.FC = () => {
       return;
     }
 
-    const account = accounts.find(a => a.id === delegateAccountId);
+    const account = accounts.find(a => String(a.id) === String(delegateAccountId));
     if (!account) return;
 
     // A validação do limite não pode exceder o saldo atual (initialBalance) - o que a conta JÁ DELEGOU nas outras caixinhas
@@ -271,7 +272,7 @@ export const AccountsView: React.FC = () => {
 
   const handleSwapSubmit = async (data: SwapFormValues) => {
     if (!swapAccountId) return;
-    const acc = accounts.find((a: any) => a.id === swapAccountId);
+    const acc = accounts.find((a: any) => String(a.id) === String(swapAccountId));
     if (!acc || acc.type !== 'cripto' || !acc.cryptoBalances) return;
 
     if (data.fromToken === data.toToken) {
@@ -328,10 +329,13 @@ export const AccountsView: React.FC = () => {
   };
 
   const handleOpenAdjust = (account: any) => {
-    setAdjustAccountId(account.id);
+    if (!account) return;
+    setAdjustAccount(account);
+    setAdjustAccountId(account.id ? String(account.id) : null);
+
     if (account.type === 'cripto') {
       const initCustom: Record<string, string> = {};
-      customCryptos.forEach(c => {
+      (customCryptos || []).forEach(c => {
         if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol)) {
           initCustom[c.symbol] = account.cryptoBalances?.[c.symbol]?.toString() || '0';
         }
@@ -346,16 +350,17 @@ export const AccountsView: React.FC = () => {
       });
     } else {
       resetAdjust({
-        initialBalance: account.initialBalance?.toString() || '0',
+        initialBalance: account.initialBalance !== undefined && account.initialBalance !== null
+          ? String(account.initialBalance)
+          : '0',
       });
     }
     setIsAdjustModalOpen(true);
   };
 
   const handleAdjustSubmit = async (data: AdjustFormValues) => {
-    if (!adjustAccountId) return;
-    const acc = accounts.find((a: any) => a.id === adjustAccountId);
-    if (!acc) return;
+    const acc = adjustAccount || accounts.find((a: any) => String(a.id) === String(adjustAccountId));
+    if (!acc || !acc.id) return;
 
     if (acc.type === 'cripto') {
       const btc = parseFloat(String(data.balBTC || '0').replace(',', '.'));
@@ -383,7 +388,7 @@ export const AccountsView: React.FC = () => {
                     convertCurrency(newCryptoBalances.SOL, 'SOL', 'USDC', quotes) +
                     newCryptoBalances.USDC;
 
-      customCryptos.forEach(c => {
+      (customCryptos || []).forEach(c => {
         if (!['BTC', 'ETH', 'SOL', 'USDC'].includes(c.symbol) && newCryptoBalances[c.symbol]) {
           newUSDC += convertCurrency(newCryptoBalances[c.symbol], c.symbol as Currency, 'USDC', quotes);
         }
@@ -400,7 +405,7 @@ export const AccountsView: React.FC = () => {
           accountId: acc.id,
           amount: Math.abs(diff),
           category: 'Ajuste de Saldo',
-          description: 'Ajuste Manual de Saldo Cripto',
+          description: `Ajuste Manual de Saldo Cripto (${acc.name})`,
           date: new Date().toISOString().split('T')[0]
         });
       }
@@ -419,7 +424,7 @@ export const AccountsView: React.FC = () => {
           accountId: acc.id,
           amount: Math.abs(diff),
           category: 'Ajuste de Saldo',
-          description: 'Ajuste Manual de Saldo',
+          description: `Ajuste Manual de Saldo (${acc.name})`,
           date: new Date().toISOString().split('T')[0]
         });
       }
@@ -427,6 +432,7 @@ export const AccountsView: React.FC = () => {
 
     resetAdjust();
     setIsAdjustModalOpen(false);
+    setAdjustAccount(null);
   };
 
   const getAccountBalanceInBase = (account: any) => {
@@ -1046,38 +1052,63 @@ export const AccountsView: React.FC = () => {
 
       {/* Modal de Ajuste de Saldo */}
       <Modal
-        isOpen={isAdjustModalOpen}
-        onClose={() => setIsAdjustModalOpen(false)}
-        title="Ajuste Manual de Saldo"
+        isOpen={isAdjustModalOpen && !!(adjustAccount || accounts.find(a => String(a.id) === String(adjustAccountId)))}
+        onClose={() => {
+          setIsAdjustModalOpen(false);
+          setAdjustAccount(null);
+        }}
+        title={`Ajuste Manual de Saldo: ${(adjustAccount || accounts.find(a => String(a.id) === String(adjustAccountId)))?.name || ''}`}
       >
         <form onSubmit={handleSubAdjust(handleAdjustSubmit)} className="space-y-4">
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">
             Ajuste o saldo desta conta para refletir a realidade. Uma transação de "Ajuste de Saldo" será criada para manter o histórico de fluxo de caixa correto.
           </p>
 
-          {accounts.find(a => a.id === adjustAccountId)?.type === 'cripto' ? (
-            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-[#151515] border border-[#222222]">
-              <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
-              <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
-              <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
-              <Input label="Saldo USDC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
-              {customCryptos.map(c => (
-                <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="text" inputMode="decimal" {...regAdjust(`customBalances.${c.symbol}`)} />
-              ))}
-            </div>
-          ) : (
-            <Input
-              label="Novo Saldo Atual"
-              type="text"
-              inputMode="decimal"
-              placeholder="Ex: 5000.00"
-              {...regAdjust('initialBalance')}
-              error={errAdjust.initialBalance?.message}
-            />
-          )}
+          {(() => {
+            const currentAcc = adjustAccount || accounts.find(a => String(a.id) === String(adjustAccountId));
+            if (!currentAcc) return null;
+
+            if (currentAcc.type === 'cripto') {
+              return (
+                <div className="space-y-3">
+                  <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">
+                    Saldos em Criptomoedas ({currentAcc.name}):
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 p-3.5 rounded-xl bg-[#151515] border border-[#222222]">
+                    <Input label="Saldo BTC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
+                    <Input label="Saldo ETH" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
+                    <Input label="Saldo SOL" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
+                    <Input label="Saldo USDC" placeholder="0.00" type="text" inputMode="decimal" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
+                    {(customCryptos || []).map(c => (
+                      <Input key={c.id} label={`Saldo ${c.symbol}`} placeholder="0.00" type="text" inputMode="decimal" {...regAdjust(`customBalances.${c.symbol}`)} />
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+
+            return (
+              <div className="space-y-2">
+                <Input
+                  label={`Novo Saldo Atual (${currentAcc.currency || 'BRL'})`}
+                  type="text"
+                  inputMode="decimal"
+                  placeholder="Ex: 5000.00"
+                  {...regAdjust('initialBalance')}
+                  error={errAdjust.initialBalance?.message}
+                />
+                <p className="text-[11px] text-gray-500">
+                  Conta: <strong className="text-gray-300">{currentAcc.name}</strong> • Moeda: <strong className="text-amber-500">{currentAcc.currency}</strong>
+                </p>
+              </div>
+            );
+          })()}
           
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
-            <Button type="button" variant="outline" onClick={() => setIsAdjustModalOpen(false)}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={() => {
+              setIsAdjustModalOpen(false);
+              setAdjustAccount(null);
+            }}>Cancelar</Button>
             <Button type="submit" variant="primary" isLoading={subAdjust}>Confirmar Ajuste</Button>
           </div>
         </form>

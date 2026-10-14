@@ -40,7 +40,12 @@ export const Sidebar: React.FC = () => {
                 </div>
               )}
               <button
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (typeof navigator !== 'undefined' && navigator.vibrate) {
+                    navigator.vibrate(8);
+                  }
+                }}
                 className={`w-full flex items-center justify-between px-4 py-2.5 rounded-lg text-sm font-medium transition-all ${
                   isActive
                     ? 'bg-[#1a1a1a] text-white shadow-sm border border-amber-500/20'
@@ -90,11 +95,11 @@ export const Sidebar: React.FC = () => {
   return (
     <>
       {/* 1. Sidebar Desktop (Fixa e Idêntica à Original) */}
-      <aside className="hidden md:flex w-64 flex-shrink-0 bg-[#0f0f0f] border-r border-[#1f1f1f] flex-col justify-between sticky top-16 h-[calc(100vh-4rem)] z-30">
+      <aside className="hidden md:flex w-64 flex-shrink-0 bg-[#0f0f0f] border-r border-[#1f1f1f] flex-col justify-between sticky top-[calc(4rem+var(--safe-area-top))] h-[calc(100vh-4rem-var(--safe-area-top))] z-30">
         {renderNavContent()}
       </aside>
 
-      {/* 2. Drawer Mobile (Off-canvas responsivo para Celular) */}
+      {/* 2. Drawer Mobile (Off-canvas responsivo para Celular com Safe Area) */}
       <div
         onClick={() => setMobileMenuOpen(false)}
         className={`fixed inset-0 bg-black/80 backdrop-blur-sm z-50 md:hidden transition-opacity duration-300 ${
@@ -103,7 +108,7 @@ export const Sidebar: React.FC = () => {
       />
 
       <aside
-        className={`fixed top-0 bottom-0 left-0 w-[290px] max-w-[85vw] bg-[#0f0f0f] border-r border-[#1f1f1f] z-50 flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden shadow-2xl ${
+        className={`fixed top-0 bottom-0 left-0 w-[290px] max-w-[85vw] bg-[#0f0f0f] border-r border-[#1f1f1f] z-50 flex flex-col justify-between transition-transform duration-300 ease-in-out md:hidden shadow-2xl pt-[var(--safe-area-top)] pb-[var(--safe-area-bottom)] ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

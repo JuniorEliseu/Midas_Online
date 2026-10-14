@@ -20,10 +20,12 @@ import { Loader2 } from 'lucide-react';
 import { useAuthState } from 'react-firebase-hooks/auth';
 import { auth } from '@/services/firebase';
 import { AuthView } from '@/components/auth/AuthView';
+import { useSwipeGesture } from '@/hooks/useSwipeGesture';
 
 export function App() {
   const { activeTab, initTheme, refreshRates } = useAppStore();
   const [user, loading, error] = useAuthState(auth);
+  const { touchHandlers } = useSwipeGesture();
   useEffect(() => {
     // 1. Inicializa o tema escuro/claro salvo no localStorage
     initTheme();
@@ -88,7 +90,9 @@ export function App() {
     );
   }
 
-  if (!user) {
+  const isDemo = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === 'true';
+
+  if (!user && !isDemo) {
     return <AuthView />;
   }
 
@@ -101,14 +105,19 @@ export function App() {
       <div className="flex-1 flex flex-col md:flex-row min-h-0">
         <Sidebar />
         
-        <main className="flex-1 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-7xl mx-auto w-full overflow-y-auto pb-24 md:pb-8">
+        <main 
+          {...touchHandlers}
+          className="flex-1 px-3 sm:px-6 lg:px-8 py-4 sm:py-6 max-w-7xl mx-auto w-full overflow-y-auto pb-[calc(5.5rem+var(--safe-area-bottom))] md:pb-8"
+        >
           <Suspense fallback={
             <div className="flex flex-col items-center justify-center min-h-[60vh] gap-3">
               <Loader2 className="w-8 h-8 text-brand-primary animate-spin" />
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Carregando Módulo Midas Wb...</p>
             </div>
           }>
-            {renderActiveView()}
+            <div key={activeTab} className="animate-view-entry">
+              {renderActiveView()}
+            </div>
           </Suspense>
         </main>
       </div>

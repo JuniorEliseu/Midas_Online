@@ -14,8 +14,22 @@ export const BottomNav: React.FC = () => {
 
   const isOtherActive = !primaryTabs.some(t => t.id === activeTab);
 
+  const handleTabClick = (tabId: ActiveTab) => {
+    setActiveTab(tabId);
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(8);
+    }
+  };
+
+  const handleMenuClick = () => {
+    toggleMobileMenu();
+    if (typeof navigator !== 'undefined' && navigator.vibrate) {
+      navigator.vibrate(10);
+    }
+  };
+
   return (
-    <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0A0A]/95 backdrop-blur-xl border-t border-[#1F1F1F] px-2 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-2xl">
+    <nav className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-[#0A0A0A]/95 backdrop-blur-xl border-t border-[#1F1F1F] px-2 py-1.5 pb-[max(0.5rem,var(--safe-area-bottom))] shadow-2xl">
       <div className="flex items-center justify-around max-w-md mx-auto">
         {primaryTabs.map((tab) => {
           const isActive = activeTab === tab.id;
@@ -24,7 +38,7 @@ export const BottomNav: React.FC = () => {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => handleTabClick(tab.id)}
               className={`flex flex-col items-center justify-center flex-1 py-1 px-1 rounded-xl transition-all duration-200 ${
                 isActive
                   ? 'text-amber-400 font-semibold'
@@ -48,7 +62,7 @@ export const BottomNav: React.FC = () => {
 
         {/* Botão Mais / Menus Extras */}
         <button
-          onClick={toggleMobileMenu}
+          onClick={handleMenuClick}
           className={`flex flex-col items-center justify-center flex-1 py-1 px-1 rounded-xl transition-all duration-200 ${
             isMobileMenuOpen || isOtherActive
               ? 'text-amber-400 font-semibold'
