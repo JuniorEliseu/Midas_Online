@@ -122,6 +122,10 @@ export const DCAPnlChart: React.FC<DCAPnlChartProps> = ({ operations, effectiveQ
   const option = {
     tooltip: {
       trigger: 'axis',
+      confine: true,
+      position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+        return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+      },
       formatter: function (params: any) {
         let result = `<div class="font-bold mb-1" style="color: #6b7280">${new Date(params[0].value[0]).toLocaleDateString()}</div>`;
         params.forEach((param: any) => {
@@ -133,9 +137,11 @@ export const DCAPnlChart: React.FC<DCAPnlChartProps> = ({ operations, effectiveQ
         });
         return result;
       },
-      backgroundColor: 'rgba(17, 24, 39, 0.9)',
+      backgroundColor: 'rgba(17, 24, 39, 0.95)',
       borderColor: '#374151',
-      textStyle: { color: '#f3f4f6' }
+      borderWidth: 1,
+      textStyle: { color: '#f3f4f6' },
+      extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
     },
     legend: {
       data: ['Global P&L', 'BTC', 'ETH', 'SOL'],

@@ -68,9 +68,11 @@ export const Header: React.FC = () => {
               )}
             </button>
 
-            <div className="w-8 h-8 sm:w-10 sm:h-10 flex-shrink-0 rounded-xl bg-gradient-to-br from-amber-500 via-yellow-500 to-amber-600 flex items-center justify-center shadow-md text-gray-950 font-black text-lg sm:text-2xl tracking-tighter">
-              M
-            </div>
+            <img
+              src="/logo.png"
+              alt="Midas Logo"
+              className="w-8 h-8 sm:w-10 sm:h-10 object-contain flex-shrink-0 filter drop-shadow-[0_2px_8px_rgba(245,158,11,0.3)] select-none pointer-events-none"
+            />
             <div className="flex flex-col justify-center min-w-0">
               <h1 className="text-base sm:text-xl font-black tracking-tight text-gray-900 dark:text-white leading-none">
                 Midas

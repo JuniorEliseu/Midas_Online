@@ -115,9 +115,11 @@ export const Sidebar: React.FC = () => {
         {/* Cabeçalho do Drawer */}
         <div className="flex items-center justify-between p-4 border-b border-[#1f1f1f]">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center text-gray-950 font-black text-base shadow-sm">
-              M
-            </div>
+            <img
+              src="/logo.png"
+              alt="Midas Logo"
+              className="w-8 h-8 object-contain flex-shrink-0 filter drop-shadow-[0_2px_6px_rgba(245,158,11,0.25)] select-none pointer-events-none"
+            />
             <div>
               <h2 className="text-sm font-black text-white leading-tight">Midas</h2>
               <p className="text-[7.5px] uppercase tracking-wider text-amber-400 font-bold">Menu & Módulos</p>

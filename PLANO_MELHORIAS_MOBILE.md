@@ -95,4 +95,7 @@ Implementação de gesto touch natural nas telas principais via hook `useSwipeGe
 - [x] Testar abertura e botões do modal de lançamentos centralizado.
 - [x] Validar compilação TypeScript (`tsc --noEmit`) e build de produção (`vite build`) com zero erros.
 - [x] Correção do fluxo de "Ajustar (saldo)": retenção do objeto da conta em estado (`adjustAccount`), fallback seguro de tokens cripto (`customCryptos`), exibição do nome e moeda da conta no modal e eliminação de falhas de renderização em contas específicas.
+- [x] Substituição do "M" amarelo pelo logotipo oficial da mão dourada (`/logo.png`) no cabeçalho e drawer lateral em ambas as versões (Web e Android).
+- [x] Fixação e centralização no topo dos cards de hover/tooltips em todos os gráficos (evolução patrimonial, fluxo de caixa, alocação e categorias) com `confine: true` e eliminação de etiquetas externas de fatias que cortavam a tela.
+- [x] Unificação do seletor de moedas em formato cascata tanto na versão Web (Desktop) quanto no app Android.
 - [x] Geração e atualização dos APKs nativos Android (`app-release.apk` e `app-debug.apk`).

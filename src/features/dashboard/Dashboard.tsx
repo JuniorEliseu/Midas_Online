@@ -156,12 +156,18 @@ export const Dashboard: React.FC = () => {
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
+        confine: true,
+        position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+        },
         formatter: (params: any) => {
           return `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`;
         },
         backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
         borderColor: isDark ? '#374151' : '#E5E7EB',
-        textStyle: { color: textColor }
+        borderWidth: 1,
+        textStyle: { color: textColor },
+        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
       },
       legend: {
         orient: 'horizontal',
@@ -185,12 +191,9 @@ export const Dashboard: React.FC = () => {
           },
           label: { show: false },
           emphasis: {
-            label: {
-              show: true,
-              fontSize: 14,
-              fontWeight: 'bold',
-              fill: textColor
-            }
+            scale: true,
+            scaleSize: 6,
+            label: { show: false }
           },
           data: [
             { value: Number(Math.max(0, accountsTotal - goalsTotNonCrypto).toFixed(2)), name: 'Contas & Liquida', itemStyle: { color: '#3B82F6' } },
@@ -259,9 +262,15 @@ export const Dashboard: React.FC = () => {
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'axis',
+        confine: true,
+        position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+        },
         backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
         borderColor: isDark ? '#374151' : '#E5E7EB',
+        borderWidth: 1,
         textStyle: { color: isDark ? '#F9FAFB' : '#111827' },
+        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;',
         formatter: (params: any[]) => {
           let str = `<div class="font-bold mb-1">${params[0]?.name || ''}</div>`;
           params.forEach(p => {
@@ -280,7 +289,7 @@ export const Dashboard: React.FC = () => {
         itemGap: 15
       },
       grid: {
-        top: 20,
+        top: 48,
         right: 20,
         bottom: 65,
         left: 45,
@@ -444,6 +453,15 @@ export const Dashboard: React.FC = () => {
       tooltip: { 
         trigger: 'axis', 
         axisPointer: { type: 'shadow' },
+        confine: true,
+        position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+        },
+        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        borderColor: isDark ? '#374151' : '#E5E7EB',
+        borderWidth: 1,
+        textStyle: { color: isDark ? '#F9FAFB' : '#111827' },
+        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;',
         formatter: (params: any[]) => {
           let str = `<div class="font-bold mb-1.5 text-sm">${params[0]?.name || ''}</div>`;
           let recVal = 0;
@@ -472,7 +490,7 @@ export const Dashboard: React.FC = () => {
         bottom: 0,
         itemGap: 10
       },
-      grid: { top: 20, right: 20, bottom: 85, left: 45, containLabel: true },
+      grid: { top: 48, right: 20, bottom: 85, left: 45, containLabel: true },
       xAxis: { type: 'category', data: labels, axisLine: { lineStyle: { color: splitLineColor } }, axisLabel: { color: textColor, interval: isWeekly && labels.length > 4 ? 1 : 0, fontSize: 10 } },
       yAxis: { type: 'value', splitLine: { lineStyle: { color: splitLineColor, type: 'dashed' } }, axisLabel: { color: textColor, formatter: (val: number) => `${(val / 1000).toFixed(0)}k` } },
       series: [
@@ -531,10 +549,16 @@ export const Dashboard: React.FC = () => {
       backgroundColor: 'transparent',
       tooltip: { 
         trigger: 'item', 
+        confine: true,
+        position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+        },
         formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
         backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
         borderColor: isDark ? '#374151' : '#E5E7EB',
-        textStyle: { color: textColor }
+        borderWidth: 1,
+        textStyle: { color: textColor },
+        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
       },
       legend: { 
         orient: 'horizontal' as const,
@@ -557,12 +581,9 @@ export const Dashboard: React.FC = () => {
           label: { show: false }, 
           labelLine: { show: false },
           emphasis: {
-            label: {
-              show: true,
-              fontSize: 13,
-              fontWeight: 'bold',
-              color: textColor
-            }
+            scale: true,
+            scaleSize: 6,
+            label: { show: false }
           },
           data: incomeData.length ? incomeData : [{name: 'Sem Dados', value: 0}] 
         }]
@@ -577,12 +598,9 @@ export const Dashboard: React.FC = () => {
           label: { show: false }, 
           labelLine: { show: false },
           emphasis: {
-            label: {
-              show: true,
-              fontSize: 13,
-              fontWeight: 'bold',
-              color: textColor
-            }
+            scale: true,
+            scaleSize: 6,
+            label: { show: false }
           },
           data: expenseData.length ? expenseData : [{name: 'Sem Dados', value: 0}] 
         }]
@@ -614,10 +632,16 @@ export const Dashboard: React.FC = () => {
       backgroundColor: 'transparent',
       tooltip: {
         trigger: 'item',
+        confine: true,
+        position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+        },
         formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
         backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
         borderColor: isDark ? '#374151' : '#E5E7EB',
-        textStyle: { color: textColor }
+        borderWidth: 1,
+        textStyle: { color: textColor },
+        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
       },
       legend: {
         orient: 'horizontal',
@@ -641,7 +665,9 @@ export const Dashboard: React.FC = () => {
           },
           label: { show: false },
           emphasis: {
-            label: { show: true, fontSize: 14, fontWeight: 'bold', fill: textColor }
+            scale: true,
+            scaleSize: 6,
+            label: { show: false }
           },
           data: [
             { value: Number(acoesTotal.toFixed(2)), name: 'Ações / RV', itemStyle: { color: '#3B82F6' } }, // Azul

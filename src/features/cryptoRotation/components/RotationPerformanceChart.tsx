@@ -73,9 +73,15 @@ export const RotationPerformanceChart: React.FC<RotationPerformanceChartProps> =
     backgroundColor: 'transparent',
     tooltip: {
       trigger: 'axis',
+      confine: true,
+      position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+        return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+      },
       backgroundColor: isDark ? '#1f2937' : '#ffffff',
       borderColor: isDark ? '#374151' : '#e5e7eb',
+      borderWidth: 1,
       textStyle: { color: isDark ? '#f3f4f6' : '#111827', fontSize: 12 },
+      extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;',
       formatter: (params: any[]) => {
         if (!params || params.length === 0) return '';
         const dateStr = new Date(params[0].value[0]).toLocaleString('pt-BR');
@@ -169,9 +175,15 @@ export const RotationPerformanceChart: React.FC<RotationPerformanceChartProps> =
     tooltip: {
       trigger: 'axis',
       axisPointer: { type: 'shadow' },
+      confine: true,
+      position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
+        return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+      },
       backgroundColor: isDark ? '#1f2937' : '#ffffff',
       borderColor: isDark ? '#374151' : '#e5e7eb',
+      borderWidth: 1,
       textStyle: { color: isDark ? '#f3f4f6' : '#111827' },
+      extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;',
       formatter: (params: any[]) => {
         if (!params || params.length === 0) return '';
         const item = params[0];
