@@ -158,16 +158,23 @@ export const Dashboard: React.FC = () => {
         trigger: 'item',
         confine: true,
         position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
-          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+          const x = Math.max(4, (size.viewSize[0] - size.contentSize[0]) / 2);
+          return [x, 2];
         },
         formatter: (params: any) => {
-          return `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`;
+          return `<div style="display: flex; align-items: center; gap: 6px; padding: 2px 4px; white-space: nowrap;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${params.color || '#3B82F6'}; flex-shrink: 0;"></span>
+            <span style="font-weight: 500;">${params.name}:</span>
+            <span style="font-weight: 700;">${formatCurrency(params.value, baseCurrency, false)}</span>
+            <span style="opacity: 0.75; font-size: 11px;">(${params.percent}%)</span>
+          </div>`;
         },
-        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
         borderColor: isDark ? '#374151' : '#E5E7EB',
         borderWidth: 1,
-        textStyle: { color: textColor },
-        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
+        padding: [6, 12],
+        textStyle: { color: textColor, fontSize: 12 },
+        extraCssText: 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28); border-radius: 8px; z-index: 100; pointer-events: none;'
       },
       legend: {
         orient: 'horizontal',
@@ -181,8 +188,8 @@ export const Dashboard: React.FC = () => {
         {
           name: 'Patrimônio',
           type: 'pie',
-          radius: ['40%', '70%'],
-          center: ['50%', '45%'],
+          radius: ['40%', '64%'],
+          center: ['50%', '54%'],
           avoidLabelOverlap: true,
           itemStyle: {
             borderRadius: 8,
@@ -551,14 +558,23 @@ export const Dashboard: React.FC = () => {
         trigger: 'item', 
         confine: true,
         position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
-          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+          const x = Math.max(4, (size.viewSize[0] - size.contentSize[0]) / 2);
+          return [x, 2];
         },
-        formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
-        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        formatter: (params: any) => {
+          return `<div style="display: flex; align-items: center; gap: 6px; padding: 2px 4px; white-space: nowrap;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${params.color || '#10B981'}; flex-shrink: 0;"></span>
+            <span style="font-weight: 500;">${params.name}:</span>
+            <span style="font-weight: 700;">${formatCurrency(params.value, baseCurrency, false)}</span>
+            <span style="opacity: 0.75; font-size: 11px;">(${params.percent}%)</span>
+          </div>`;
+        },
+        backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
         borderColor: isDark ? '#374151' : '#E5E7EB',
         borderWidth: 1,
-        textStyle: { color: textColor },
-        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
+        padding: [6, 12],
+        textStyle: { color: textColor, fontSize: 12 },
+        extraCssText: 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28); border-radius: 8px; z-index: 100; pointer-events: none;'
       },
       legend: { 
         orient: 'horizontal' as const,
@@ -575,8 +591,8 @@ export const Dashboard: React.FC = () => {
         ...basePieConfig,
         series: [{ 
           type: 'pie', 
-          radius: ['42%', '72%'], 
-          center: ['50%', '42%'], 
+          radius: ['42%', '65%'], 
+          center: ['50%', '55%'], 
           itemStyle: { borderRadius: 6, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, 
           label: { show: false }, 
           labelLine: { show: false },
@@ -592,8 +608,8 @@ export const Dashboard: React.FC = () => {
         ...basePieConfig,
         series: [{ 
           type: 'pie', 
-          radius: ['42%', '72%'], 
-          center: ['50%', '42%'], 
+          radius: ['42%', '65%'], 
+          center: ['50%', '55%'], 
           itemStyle: { borderRadius: 6, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, 
           label: { show: false }, 
           labelLine: { show: false },
@@ -634,14 +650,23 @@ export const Dashboard: React.FC = () => {
         trigger: 'item',
         confine: true,
         position: function (_point: any, _params: any, _dom: any, _rect: any, size: any) {
-          return [(size.viewSize[0] - size.contentSize[0]) / 2, 8];
+          const x = Math.max(4, (size.viewSize[0] - size.contentSize[0]) / 2);
+          return [x, 2];
         },
-        formatter: (params: any) => `${params.name}: <b>${formatCurrency(params.value, baseCurrency, false)}</b> (${params.percent}%)`,
-        backgroundColor: isDark ? '#1F2937' : '#FFFFFF',
+        formatter: (params: any) => {
+          return `<div style="display: flex; align-items: center; gap: 6px; padding: 2px 4px; white-space: nowrap;">
+            <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background-color: ${params.color || '#3B82F6'}; flex-shrink: 0;"></span>
+            <span style="font-weight: 500;">${params.name}:</span>
+            <span style="font-weight: 700;">${formatCurrency(params.value, baseCurrency, false)}</span>
+            <span style="opacity: 0.75; font-size: 11px;">(${params.percent}%)</span>
+          </div>`;
+        },
+        backgroundColor: isDark ? 'rgba(31, 41, 55, 0.95)' : 'rgba(255, 255, 255, 0.95)',
         borderColor: isDark ? '#374151' : '#E5E7EB',
         borderWidth: 1,
-        textStyle: { color: textColor },
-        extraCssText: 'box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); border-radius: 10px; z-index: 100;'
+        padding: [6, 12],
+        textStyle: { color: textColor, fontSize: 12 },
+        extraCssText: 'box-shadow: 0 4px 18px rgba(0, 0, 0, 0.28); border-radius: 8px; z-index: 100; pointer-events: none;'
       },
       legend: {
         orient: 'horizontal',
@@ -655,8 +680,8 @@ export const Dashboard: React.FC = () => {
         {
           name: 'Alocação de Investimentos',
           type: 'pie',
-          radius: ['40%', '70%'],
-          center: ['50%', '45%'],
+          radius: ['40%', '64%'],
+          center: ['50%', '54%'],
           avoidLabelOverlap: true,
           itemStyle: {
             borderRadius: 8,
@@ -877,13 +902,13 @@ export const Dashboard: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
             <div className="flex flex-col items-center">
               <span className="text-xs font-bold text-emerald-500 mb-2">Entradas (Ganhos)</span>
-              <div className="w-full h-[250px]">
+              <div className="w-full h-[280px]">
                 <ReactECharts option={categoryChartsOption.income} style={{ height: '100%', width: '100%' }} />
               </div>
             </div>
             <div className="flex flex-col items-center">
               <span className="text-xs font-bold text-rose-500 mb-2">Saídas (Gastos)</span>
-              <div className="w-full h-[250px]">
+              <div className="w-full h-[280px]">
                 <ReactECharts option={categoryChartsOption.expense} style={{ height: '100%', width: '100%' }} />
               </div>
             </div>
