@@ -50,3 +50,6 @@ android/.gradle/
 credentials.json
 service-account*.json
 serviceAccountKey*.json
+
+# Windows local shortcuts
+*.lnk

@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "cap:build": "npm run build && npx cap sync android",
-    "cap:open": "npx cap open android"
+    "cap:open": "npx cap open android",
+    "test": "node --import ./tests/register-loader.mjs --experimental-strip-types --experimental-test-module-mocks --test tests/*.test.ts",
+    "test:coverage": "node --import ./tests/register-loader.mjs --experimental-strip-types --experimental-test-module-mocks --experimental-test-coverage --test-coverage-include=\"src/utils/**\" --test-coverage-include=\"src/services/api.ts\" --test-coverage-include=\"src/services/db.ts\" --test-coverage-include=\"src/services/invites.ts\" --test-coverage-include=\"src/store/**\" --test-coverage-include=\"src/features/cryptoRotation/services/**\" --test tests/*.test.ts"
   },
   "dependencies": {
     "@capacitor-firebase/authentication": "^8.5.2",
@@ -42,6 +44,7 @@
     "@vitejs/plugin-react": "^6.0.4",
     "autoprefixer": "^10.5.4",
     "oxlint": "^1.75.0",
+    "png-to-ico": "^3.0.2",
     "postcss": "^8.5.25",
     "tailwindcss": "^3.4.19",
     "typescript": "~6.0.2",
