@@ -1,13 +1,34 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAppStore } from '@/store/useAppStore';
 import { formatDate } from '@/utils/formatters';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
-import { ShieldCheck, RefreshCw, Database, Sparkles } from 'lucide-react';
+import { Modal } from '@/components/ui/Modal';
+import { Input } from '@/components/ui/Input';
+import { ShieldCheck, RefreshCw, Database, Sparkles, Trash2, AlertTriangle } from 'lucide-react';
+import { deleteAllUserData } from '@/services/db';
 
 export const SettingsView: React.FC = () => {
   const { quotesUpdated, quotesSource, isOffline, refreshRates, theme, toggleTheme } = useAppStore();
+  const [isClearDataModalOpen, setIsClearDataModalOpen] = useState(false);
+  const [clearDataConfirmText, setClearDataConfirmText] = useState('');
+  const [isClearing, setIsClearing] = useState(false);
+
+  const handleClearData = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (clearDataConfirmText.trim().toLowerCase() !== 'delete') return;
+    
+    setIsClearing(true);
+    try {
+      await deleteAllUserData();
+      window.location.reload();
+    } catch (err) {
+      console.error(err);
+      alert('Erro ao apagar os dados.');
+      setIsClearing(false);
+    }
+  };
 
   return (
     <div className="space-y-8 pb-12 animate-in fade-in duration-300 max-w-5xl mx-auto">
@@ -71,6 +92,52 @@ export const SettingsView: React.FC = () => {
         </div>
       </Card>
 
+
+      <Card title={
+        <span className="flex items-center gap-2 text-base font-bold text-rose-500">
+          <AlertTriangle className="w-5 h-5 text-rose-500" /> Zona de Perigo (Gerenciamento de Dados)
+        </span>
+      }>
+        <div className="py-2 space-y-4">
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Esta ação removerá irreversivelmente <strong>todas as suas contas, transações, investimentos, pools DeFi, metas e despesas fixas</strong> armazenados na nuvem. Use com extrema cautela.
+          </p>
+          <Button
+            variant="outline"
+            className="text-rose-500 border-rose-500 hover:bg-rose-500 hover:text-white transition-colors"
+            onClick={() => {
+              setClearDataConfirmText('');
+              setIsClearDataModalOpen(true);
+            }}
+            leftIcon={<Trash2 className="w-4 h-4" />}
+          >
+            Apagar Todos os Meus Dados
+          </Button>
+        </div>
+      </Card>
+
+      <Modal isOpen={isClearDataModalOpen} onClose={() => !isClearing && setIsClearDataModalOpen(false)} title="Confirmação de Exclusão de Dados">
+        <form onSubmit={handleClearData} className="space-y-4">
+          <div className="p-4 rounded-lg bg-rose-500/10 border border-rose-500/20 text-sm text-rose-600 dark:text-rose-400">
+            <strong>Atenção:</strong> Você está prestes a apagar completamente sua base de dados financeira. Esta ação não pode ser desfeita e todos os seus históricos serão perdidos.
+          </div>
+          <Input 
+            label="Para confirmar, digite a palavra 'delete' abaixo:"
+            placeholder="delete"
+            value={clearDataConfirmText}
+            onChange={(e) => setClearDataConfirmText(e.target.value)}
+            disabled={isClearing}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsClearDataModalOpen(false)} disabled={isClearing}>Cancelar</Button>
+            <Button type="submit" variant="primary" className="bg-rose-600 hover:bg-rose-700 text-white border-none" disabled={clearDataConfirmText.trim().toLowerCase() !== 'delete' || isClearing} isLoading={isClearing}>
+              Sim, Apagar Tudo
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
     </div>
   );

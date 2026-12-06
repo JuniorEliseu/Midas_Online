@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/Badge';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Vault, Plus, Trophy, Trash2, Calendar, Target, ArrowUpRight, ShieldCheck, Plane, Coins, Pencil } from 'lucide-react';
+import { Vault, Plus, Trophy, Trash2, Calendar, Target, ArrowUpRight, ShieldCheck, Plane, Coins, Pencil, Lightbulb } from 'lucide-react';
 
 const goalSchema = z.object({
   title: z.string().min(3, 'O título deve ter pelo menos 3 caracteres'),
@@ -28,12 +28,23 @@ const goalSchema = z.object({
 
 type GoalFormValues = z.infer<typeof goalSchema>;
 
+const goalIdeaSchema = z.object({
+  title: z.string().min(3, 'O título deve ter pelo menos 3 caracteres'),
+  description: z.string().max(100, 'A descrição deve ter no máximo 100 caracteres').optional(),
+  category: z.string().min(2, 'Informe a categoria da ideia'),
+  color: z.string(),
+});
+
+type GoalIdeaFormValues = z.infer<typeof goalIdeaSchema>;
+
 export const GoalsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
   const { data: goalsData } = useFirestoreCollection<any>('goals');
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
+  const { data: categoriesData } = useFirestoreCollection<any>('categories');
   const goals = goalsData || [];
   const accounts = accountsData || [];
+  const categories = categoriesData || [];
 
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedGoalForAction, setSelectedGoalForAction] = useState<Goal | null>(null);
@@ -41,8 +52,19 @@ export const GoalsView: React.FC = () => {
   const [actionAccountId, setActionAccountId] = useState<string>('');
   const [actionAmount, setActionAmount] = useState('');
   
+  const categoryOptions = categories.map((c: any) => ({ value: c.name, label: c.name }));
+  if (categoryOptions.length === 0) {
+    categoryOptions.push({ value: 'Geral', label: 'Geral (Nenhuma cadastrada)' });
+  }
+
   const [editingDeadlineGoal, setEditingDeadlineGoal] = useState<Goal | null>(null);
   const [newDeadline, setNewDeadline] = useState<string>('');
+
+  const [isIdeaModalOpen, setIsIdeaModalOpen] = useState(false);
+  const [transformingIdeaId, setTransformingIdeaId] = useState<string | null>(null);
+
+  const traditionalGoals = goals.filter((g: Goal) => !g.isIdea);
+  const ideaGoals = goals.filter((g: Goal) => g.isIdea);
 
   const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<GoalFormValues>({
     resolver: zodResolver(goalSchema),
@@ -58,12 +80,22 @@ export const GoalsView: React.FC = () => {
     }
   });
 
+  const { register: registerIdea, handleSubmit: handleSubmitIdea, reset: resetIdea, formState: { errors: errorsIdea, isSubmitting: isSubmittingIdea } } = useForm<GoalIdeaFormValues>({
+    resolver: zodResolver(goalIdeaSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      category: 'Segurança Financeira',
+      color: '#10B981'
+    }
+  });
+
   const onSubmitNew = async (data: GoalFormValues) => {
     const target = parseFloat(data.targetAmount.replace(',', '.'));
     const current = parseFloat(data.currentAmount.replace(',', '.'));
     const accId = data.accountId;
 
-    await addData('goals', {
+    const goalData = {
       title: data.title,
       targetAmount: isNaN(target) ? 1000 : target,
       currentAmount: isNaN(current) ? 0 : current,
@@ -72,10 +104,37 @@ export const GoalsView: React.FC = () => {
       deadline: data.deadline,
       color: data.color,
       icon: data.category.includes('Lazer') ? 'plane' : data.currency === 'BTC' ? 'coins' : 'shield',
-      category: data.category
-    });
+      category: data.category,
+      isIdea: false,
+      description: ''
+    };
+
+    if (transformingIdeaId) {
+      await updateData('goals', transformingIdeaId, goalData);
+      setTransformingIdeaId(null);
+    } else {
+      await addData('goals', goalData);
+    }
+    
     reset();
     setIsNewModalOpen(false);
+  };
+
+  const onSubmitIdea = async (data: GoalIdeaFormValues) => {
+    await addData('goals', {
+      title: data.title,
+      targetAmount: 0,
+      currentAmount: 0,
+      currency: 'BRL',
+      deadline: new Date().toISOString().split('T')[0],
+      color: data.color,
+      icon: 'lightbulb',
+      category: data.category,
+      isIdea: true,
+      description: data.description
+    });
+    resetIdea();
+    setIsIdeaModalOpen(false);
   };
 
   const handleGoalAction = async () => {
@@ -163,7 +222,7 @@ export const GoalsView: React.FC = () => {
   // Cálculo Geral Consolidado de Caixinhas
   let totalReservedBase = 0;
   let totalTargetBase = 0;
-  goals.forEach(g => {
+  traditionalGoals.forEach((g: Goal) => {
     totalReservedBase += convertCurrency(g.currentAmount, g.currency, baseCurrency, quotes);
     totalTargetBase += convertCurrency(g.targetAmount, g.currency, baseCurrency, quotes);
   });
@@ -172,6 +231,7 @@ export const GoalsView: React.FC = () => {
   const getIcon = (icon?: string) => {
     if (icon === 'plane') return <Plane className="w-5 h-5 text-rose-500" />;
     if (icon === 'coins') return <Coins className="w-5 h-5 text-amber-500" />;
+    if (icon === 'lightbulb') return <Lightbulb className="w-5 h-5 text-yellow-500" />;
     return <ShieldCheck className="w-5 h-5 text-emerald-500" />;
   };
 
@@ -193,13 +253,26 @@ export const GoalsView: React.FC = () => {
             Alocação virtual de saldos reservados dentro de contas bancárias ou carteiras de cripto sem bloquear liquidez.
           </p>
         </div>
-        <Button 
-          onClick={() => setIsNewModalOpen(true)}
-          variant="gold" 
-          leftIcon={<Plus className="w-4 h-4" />}
-        >
-          Nova Caixinha / Objetivo
-        </Button>
+        <div className="flex gap-2">
+          <Button 
+            onClick={() => setIsIdeaModalOpen(true)}
+            variant="outline" 
+            leftIcon={<Lightbulb className="w-4 h-4" />}
+          >
+            Nova Ideia
+          </Button>
+          <Button 
+            onClick={() => {
+              setTransformingIdeaId(null);
+              reset();
+              setIsNewModalOpen(true);
+            }}
+            variant="gold" 
+            leftIcon={<Plus className="w-4 h-4" />}
+          >
+            Nova Caixinha
+          </Button>
+        </div>
       </div>
 
       {/* Barra de Resumo das Caixinhas */}
@@ -232,13 +305,13 @@ export const GoalsView: React.FC = () => {
       </Card>
 
       {/* Grade de Objetivos (Caixinhas) */}
-      {goals.length === 0 ? (
+      {traditionalGoals.length === 0 ? (
         <Card className="text-center py-12 text-gray-500">
           Nenhuma caixinha criada no momento. Clique no botão dourado para planejar sua reserva ou viagem!
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {goals.map((goal) => {
+          {traditionalGoals.map((goal: Goal) => {
             const acc = accounts.find(a => a.id === goal.accountId);
             const progress = goal.targetAmount > 0 ? (goal.currentAmount / goal.targetAmount) * 100 : 0;
             const isCompleted = progress >= 100;
@@ -385,6 +458,59 @@ export const GoalsView: React.FC = () => {
         </div>
       )}
 
+      {/* Seção de Ideias e Objetivos Futuros */}
+      {ideaGoals.length > 0 && (
+        <div className="mt-8 space-y-4">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
+            <Lightbulb className="w-5 h-5 text-amber-500" />
+            Ideias e Objetivos Futuros
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {ideaGoals.map((goal: Goal) => (
+              <Card key={goal.id} className="p-4 border-l-4 flex flex-col justify-between gap-3" style={{ borderLeftColor: goal.color || '#10B981' }}>
+                <div>
+                  <h4 className="font-bold text-gray-900 dark:text-white text-sm">{goal.title}</h4>
+                  {goal.description && <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 line-clamp-2">{goal.description}</p>}
+                </div>
+                <div className="flex justify-between items-center mt-2 border-t border-gray-200/50 dark:border-gray-800/60 pt-3">
+                  <span className="text-[10px] text-gray-400 font-medium">Sem valor estipulado</span>
+                  <div className="flex gap-2">
+                    <Button 
+                      size="sm" 
+                      variant="outline" 
+                      onClick={() => {
+                        setTransformingIdeaId(goal.id || null);
+                        reset({
+                          title: goal.title,
+                          targetAmount: '',
+                          currentAmount: '0',
+                          currency: 'BRL',
+                          accountId: '',
+                          deadline: new Date().toISOString().split('T')[0],
+                          color: goal.color,
+                          category: goal.category || 'Geral'
+                        });
+                        setIsNewModalOpen(true);
+                      }}
+                      className="text-[11px] px-2.5 py-1"
+                    >
+                      Definir Valor
+                    </Button>
+                    <button
+                      onClick={() => handleDelete(goal.id)}
+                      className="p-1.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
+                      title="Excluir Ideia"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Modal para Adicionar Aporte/Resgate na Caixinha */}
       <Modal
         isOpen={!!selectedGoalForAction}
@@ -461,7 +587,7 @@ export const GoalsView: React.FC = () => {
       <Modal 
         isOpen={isNewModalOpen} 
         onClose={() => setIsNewModalOpen(false)} 
-        title="Planejar Novo Objetivo Patrimonial (Caixinha)"
+        title={transformingIdeaId ? "Transformar Ideia em Caixinha" : "Planejar Novo Objetivo Patrimonial (Caixinha)"}
       >
         <form onSubmit={handleSubmit(onSubmitNew)} className="space-y-4">
           <Input
@@ -534,11 +660,11 @@ export const GoalsView: React.FC = () => {
               ]}
             />
           </div>
-          <Input
+          <Select
             label="Categoria Descritiva"
-            placeholder="Ex: Segurança Financeira, Viagem, Cripto Acúmulo"
             {...register('category')}
             error={errors.category?.message}
+            options={categoryOptions}
           />
 
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
@@ -546,7 +672,59 @@ export const GoalsView: React.FC = () => {
               Cancelar
             </Button>
             <Button type="submit" variant="gold" isLoading={isSubmitting}>
-              Cadastrar Caixinha
+              {transformingIdeaId ? "Salvar Caixinha" : "Cadastrar Caixinha"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Criação de Ideia */}
+      <Modal 
+        isOpen={isIdeaModalOpen} 
+        onClose={() => setIsIdeaModalOpen(false)} 
+        title="Adicionar Ideia de Objetivo"
+      >
+        <form onSubmit={handleSubmitIdea(onSubmitIdea)} className="space-y-4">
+          <Input
+            label="Título da Ideia"
+            placeholder="Ex: Trocar de Carro, Viagem..."
+            {...registerIdea('title')}
+            error={errorsIdea.title?.message}
+          />
+
+          <Input
+            label="Descrição (Opcional, até 2 linhas)"
+            placeholder="Detalhes sobre a ideia..."
+            {...registerIdea('description')}
+            error={errorsIdea.description?.message}
+          />
+
+          <div className="grid grid-cols-2 gap-4">
+            <Select
+              label="Cor de Destaque"
+              {...registerIdea('color')}
+              options={[
+                { value: '#10B981', label: '🟢 Verde' },
+                { value: '#F43F5E', label: '🔴 Rosa' },
+                { value: '#F59E0B', label: '🟡 Dourado' },
+                { value: '#3B82F6', label: '🔵 Azul' },
+                { value: '#8B5CF6', label: '🟣 Roxo' },
+              ]}
+            />
+            <Select
+              label="Categoria"
+              {...registerIdea('category')}
+              error={errorsIdea.category?.message}
+              options={categoryOptions}
+            />
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsIdeaModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" variant="primary" isLoading={isSubmittingIdea}>
+              Salvar Ideia
             </Button>
           </div>
         </form>

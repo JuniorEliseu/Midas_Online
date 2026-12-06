@@ -25,7 +25,8 @@ const investmentSchema = z.object({
   currentPrice: z.string().min(1, 'Informe o preço atual'),
   currency: z.enum(['BRL', 'USD', 'USDC', 'EUR', 'BTC', 'ETH', 'SOL']),
   yieldPercentage: z.string().optional(),
-  purchaseDate: z.string().optional()
+  purchaseDate: z.string().optional(),
+  accountId: z.string().optional()
 });
 
 const defiPoolSchema = z.object({
@@ -33,7 +34,8 @@ const defiPoolSchema = z.object({
   pair: z.string().min(2, 'Informe o par (ex: USDC-ETH)'),
   stakedTotalValueUSD: z.string().min(1, 'Informe o TVL em USD'),
   apr: z.string().min(1, 'Informe o APR estimado'),
-  rewardToken: z.string().min(1, 'Informe o token de recompensa')
+  rewardToken: z.string().min(1, 'Informe o token de recompensa'),
+  accountId: z.string().optional()
 });
 
 type InvFormValues = z.infer<typeof investmentSchema>;
@@ -51,6 +53,13 @@ export const InvestmentsView: React.FC = () => {
   const [subTab, setSubTab] = useState<'tradicional' | 'defi' | 'simulator'>('defi');
   const [isModalInvOpen, setIsModalInvOpen] = useState(false);
   const [isModalPoolOpen, setIsModalPoolOpen] = useState(false);
+
+  // Modais de Fechamento (Resgate)
+  const [closeInvModalOpen, setCloseInvModalOpen] = useState(false);
+  const [closePoolModalOpen, setClosePoolModalOpen] = useState(false);
+  const [itemToClose, setItemToClose] = useState<any>(null);
+  const [closeRetrievedAmount, setCloseRetrievedAmount] = useState('');
+  const [closeTargetAccountId, setCloseTargetAccountId] = useState('');
 
   // Modal de Aporte Rápido
   const [fastActionModalOpen, setFastActionModalOpen] = useState(false);
@@ -113,6 +122,25 @@ export const InvestmentsView: React.FC = () => {
     const curr = parseFloat(data.currentPrice.replace(',', '.'));
     const yld = data.yieldPercentage ? parseFloat(data.yieldPercentage.replace(',', '.')) : 0;
 
+    const totalValue = (isNaN(qty) ? 1 : qty) * (isNaN(purch) ? 0 : purch);
+    
+    if (data.accountId) {
+      const acc = accounts.find((a: any) => a.id === data.accountId);
+      if (acc) {
+        const valueInAccCurrency = convertCurrency(totalValue, data.currency as Currency, acc.currency, quotes);
+        await updateData('accounts', acc.id, { initialBalance: acc.initialBalance - valueInAccCurrency });
+        
+        await addData('transactions', {
+          type: 'expense',
+          accountId: acc.id,
+          amount: valueInAccCurrency,
+          category: 'Investimentos',
+          description: `Aporte em ${data.name}`,
+          date: data.purchaseDate || new Date().toISOString().split('T')[0]
+        });
+      }
+    }
+
     await addData('investments', {
       name: data.name,
       ticker: data.ticker.toUpperCase(),
@@ -122,21 +150,8 @@ export const InvestmentsView: React.FC = () => {
       currentPrice: isNaN(curr) ? 0 : curr,
       currency: data.currency as Currency,
       yieldPercentage: isNaN(yld) ? 0 : yld,
-      purchaseDate: data.purchaseDate
+      purchaseDate: data.purchaseDate || new Date().toISOString().split('T')[0]
     });
-
-    const totalValue = (isNaN(qty) ? 1 : qty) * (isNaN(purch) ? 0 : purch);
-    const totalValueBRL = convertCurrency(totalValue, data.currency as Currency, 'BRL', quotes);
-    if (totalValueBRL > 0) {
-      await addData('transactions', {
-        type: 'income',
-        accountId: null,
-        amount: totalValueBRL,
-        category: 'Investimentos',
-        description: `Aporte em ${data.name}`,
-        date: new Date().toISOString().split('T')[0]
-      });
-    }
 
     resetInv();
     setIsModalInvOpen(false);
@@ -146,6 +161,52 @@ export const InvestmentsView: React.FC = () => {
     const tvl = parseFloat(data.stakedTotalValueUSD.replace(',', '.'));
     const apr = parseFloat(data.apr.replace(',', '.'));
     
+    if (data.accountId) {
+      const acc = accounts.find((a: any) => a.id === data.accountId);
+      if (acc) {
+        const tvlValue = isNaN(tvl) ? 0 : tvl;
+        
+        if (acc.type === 'cripto') {
+          const usdcBalance = acc.cryptoBalances?.USDC || 0;
+          if (usdcBalance < tvlValue) {
+            alert('Saldo de USDC insuficiente na carteira cripto. Para criar a pool, você precisa ter saldo em dólar (USDC) equivalente ao valor da pool.');
+            return;
+          }
+          
+          const newB = { ...acc.cryptoBalances };
+          newB.USDC -= tvlValue;
+          const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                          (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                          (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                          newB.USDC;
+                          
+          await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+          
+          await addData('transactions', {
+            type: 'expense',
+            accountId: acc.id,
+            amount: tvlValue,
+            cryptoToken: 'USDC',
+            category: 'Investimentos',
+            description: `Posição DeFi em ${data.protocol}`,
+            date: new Date().toISOString().split('T')[0]
+          });
+        } else {
+          const tvlInAccCurrency = convertCurrency(tvlValue, 'USD', acc.currency, quotes);
+          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance - tvlInAccCurrency });
+          
+          await addData('transactions', {
+            type: 'expense',
+            accountId: acc.id,
+            amount: tvlInAccCurrency,
+            category: 'Investimentos',
+            description: `Posição DeFi em ${data.protocol}`,
+            date: new Date().toISOString().split('T')[0]
+          });
+        }
+      }
+    }
+
     await addData('defiPools', {
       protocol: data.protocol,
       pair: data.pair,
@@ -161,18 +222,6 @@ export const InvestmentsView: React.FC = () => {
       rewardToken: data.rewardToken,
       totalHarvestedUSD: 0
     });
-
-    const tvlBRL = convertCurrency(isNaN(tvl) ? 0 : tvl, 'USD', 'BRL', quotes);
-    if (tvlBRL > 0) {
-      await addData('transactions', {
-        type: 'income',
-        accountId: null,
-        amount: tvlBRL,
-        category: 'Investimentos',
-        description: `Posição DeFi em ${data.protocol}`,
-        date: new Date().toISOString().split('T')[0]
-      });
-    }
 
     resetPool();
     setIsModalPoolOpen(false);
@@ -192,9 +241,6 @@ export const InvestmentsView: React.FC = () => {
     const acc = accounts.find((a: any) => a.id === harvestAccountId);
     if (!pool || !acc) return;
 
-    // Convertendo o valor colhido de USD para a moeda da conta de destino
-    const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
-
     // Atualiza a pool
     await updateData('defiPools', selectedItemId, { 
       pendingRewardsUSD: 0, // Zera as recompensas pendentes
@@ -202,18 +248,40 @@ export const InvestmentsView: React.FC = () => {
       totalHarvestedUSD: (pool.totalHarvestedUSD || 0) + amount
     });
 
-    // Atualiza a conta de destino
-    await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+    if (acc.type === 'cripto') {
+      const newB = { ...acc.cryptoBalances };
+      newB.USDC = (newB.USDC || 0) + amount;
+      const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                      (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                      (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                      newB.USDC;
+      await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+      await addData('transactions', {
+        type: 'income',
+        accountId: acc.id,
+        amount: amount,
+        cryptoToken: 'USDC',
+        category: 'Rendimentos DeFi',
+        description: `Harvest de ${pool.protocol}`,
+        date: new Date().toISOString().split('T')[0]
+      });
+    } else {
+      // Convertendo o valor colhido de USD para a moeda da conta de destino
+      const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
 
-    // Registra a transação de fluxo de caixa
-    await addData('transactions', {
-      type: 'income',
-      accountId: acc.id,
-      amount: amountInAccCurrency,
-      category: 'Rendimentos DeFi',
-      description: `Harvest de ${pool.protocol}`,
-      date: new Date().toISOString().split('T')[0]
-    });
+      // Atualiza a conta de destino
+      await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+
+      // Registra a transação de fluxo de caixa
+      await addData('transactions', {
+        type: 'income',
+        accountId: acc.id,
+        amount: amountInAccCurrency,
+        category: 'Rendimentos DeFi',
+        description: `Harvest de ${pool.protocol}`,
+        date: new Date().toISOString().split('T')[0]
+      });
+    }
 
     setHarvestModalOpen(false);
   };
@@ -251,18 +319,99 @@ export const InvestmentsView: React.FC = () => {
     setDividendModalOpen(false);
   };
 
-  const handleDeleteInv = async (id?: string) => {
+  const handleDeleteInv = (id?: string) => {
     if (!id) return;
-    if (window.confirm('Deseja excluir este ativo da sua carteira na nuvem?')) {
-      await deleteData('investments', id);
+    const inv = investments.find((i: any) => i.id === id);
+    if (inv) {
+      setItemToClose(inv);
+      setCloseTargetAccountId('');
+      setCloseRetrievedAmount('');
+      setCloseInvModalOpen(true);
     }
   };
 
-  const handleDeletePool = async (id?: string) => {
+  const handleDeletePool = (id?: string) => {
     if (!id) return;
-    if (window.confirm('Deseja encerrar esta posição DeFi e removê-la da nuvem?')) {
-      await deleteData('defiPools', id);
+    const pool = defiPools.find((p: any) => p.id === id);
+    if (pool) {
+      setItemToClose(pool);
+      setCloseTargetAccountId('');
+      setCloseRetrievedAmount('');
+      setClosePoolModalOpen(true);
     }
+  };
+
+  const handleConfirmCloseInv = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemToClose) return;
+
+    if (closeTargetAccountId) {
+      const amount = parseFloat(closeRetrievedAmount.replace(',', '.'));
+      if (!isNaN(amount) && amount > 0) {
+        const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
+        if (acc) {
+          const amountInAccCurrency = convertCurrency(amount, itemToClose.currency, acc.currency, quotes);
+          await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+          await addData('transactions', {
+            type: 'income',
+            accountId: acc.id,
+            amount: amountInAccCurrency,
+            category: 'Saque de Investimento',
+            description: `Resgate de ${itemToClose.ticker}`,
+            date: new Date().toISOString().split('T')[0]
+          });
+        }
+      }
+    }
+    await deleteData('investments', itemToClose.id);
+    setCloseInvModalOpen(false);
+    setItemToClose(null);
+  };
+
+  const handleConfirmClosePool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!itemToClose) return;
+
+    if (closeTargetAccountId) {
+      const amount = parseFloat(closeRetrievedAmount.replace(',', '.'));
+      if (!isNaN(amount) && amount > 0) {
+        const acc = accounts.find((a: any) => a.id === closeTargetAccountId);
+        if (acc) {
+          if (acc.type === 'cripto') {
+            const newB = { ...acc.cryptoBalances };
+            newB.USDC = (newB.USDC || 0) + amount;
+            const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                            (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                            (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                            newB.USDC;
+            await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+            await addData('transactions', {
+              type: 'income',
+              accountId: acc.id,
+              amount: amount,
+              cryptoToken: 'USDC',
+              category: 'Saque de Investimento',
+              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
+              date: new Date().toISOString().split('T')[0]
+            });
+          } else {
+            const amountInAccCurrency = convertCurrency(amount, 'USD', acc.currency, quotes);
+            await updateData('accounts', acc.id, { initialBalance: acc.initialBalance + amountInAccCurrency });
+            await addData('transactions', {
+              type: 'income',
+              accountId: acc.id,
+              amount: amountInAccCurrency,
+              category: 'Saque de Investimento',
+              description: `Resgate de Pool DeFi ${itemToClose.protocol}`,
+              date: new Date().toISOString().split('T')[0]
+            });
+          }
+        }
+      }
+    }
+    await deleteData('defiPools', itemToClose.id);
+    setClosePoolModalOpen(false);
+    setItemToClose(null);
   };
 
   const handleFastAction = async (e: React.FormEvent) => {
@@ -859,6 +1008,10 @@ export const InvestmentsView: React.FC = () => {
               { value: 'EUR', label: 'EUR - Euro' },
             ]} />
           </div>
+          <Select label="Conta de Origem (Opcional)" {...regInv('accountId')} options={[
+            { value: '', label: '-- Não debitar de nenhuma conta --' },
+            ...accounts.map(a => ({ value: a.id!.toString(), label: `${a.name} (${formatCurrency(a.initialBalance, a.currency, privacyMode)})` }))
+          ]} />
           <div className="grid grid-cols-3 gap-3">
             <Input label="Quantidade" type="number" step="any" placeholder="100" {...regInv('quantity')} error={errInv.quantity?.message} />
             <Input label="Preço Compra ($/R$)" type="number" step="any" placeholder="32.50" {...regInv('purchasePrice')} error={errInv.purchasePrice?.message} />
@@ -887,7 +1040,13 @@ export const InvestmentsView: React.FC = () => {
             <Input label="Valor em Staking (USD)" type="number" step="any" placeholder="Ex: 5000.00" {...regPool('stakedTotalValueUSD')} error={errPool.stakedTotalValueUSD?.message} />
             <Input label="APR Estimado (%)" type="number" step="any" placeholder="Ex: 12.5" {...regPool('apr')} error={errPool.apr?.message} />
           </div>
-          <Input label="Token de Recompensa (ex: AAVE, UNI)" placeholder="AAVE" {...regPool('rewardToken')} error={errPool.rewardToken?.message} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input label="Token de Recompensa (ex: AAVE, UNI)" placeholder="AAVE" {...regPool('rewardToken')} error={errPool.rewardToken?.message} />
+            <Select label="Conta de Origem (Opcional)" {...regPool('accountId')} options={[
+              { value: '', label: '-- Não debitar de nenhuma conta --' },
+              ...accounts.map(a => ({ value: a.id!.toString(), label: `${a.name} (${formatCurrency(a.initialBalance, a.currency, privacyMode)})` }))
+            ]} />
+          </div>
           
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setIsModalPoolOpen(false)}>Cancelar</Button>
@@ -1073,6 +1232,71 @@ export const InvestmentsView: React.FC = () => {
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
             <Button type="button" variant="outline" onClick={() => setDividendModalOpen(false)}>Cancelar</Button>
             <Button type="submit" variant="primary">Confirmar Recebimento</Button>
+          </div>
+        </form>
+      </Modal>
+      {/* Modal de Encerramento de Ativo Tradicional */}
+      <Modal isOpen={closeInvModalOpen} onClose={() => setCloseInvModalOpen(false)} title="Encerrar / Resgatar Investimento">
+        <form onSubmit={handleConfirmCloseInv} className="space-y-4">
+          <Input 
+            label="Valor Resgatado (Na moeda do Ativo)" 
+            type="number" 
+            step="any" 
+            placeholder="Ex: 1500.00"
+            value={closeRetrievedAmount}
+            onChange={(e) => setCloseRetrievedAmount(e.target.value)}
+            required
+            autoFocus
+          />
+          <Select
+            label="Conta de Destino"
+            value={closeTargetAccountId}
+            onChange={(e) => setCloseTargetAccountId(e.target.value)}
+            required
+            options={[
+              { value: '', label: '-- Selecione onde depositar --' },
+              ...accounts.map(a => ({ value: a.id!.toString(), label: `${a.name} (${a.currency})` }))
+            ]}
+          />
+          <p className="text-xs text-gray-500 leading-relaxed">
+            <strong>Nota:</strong> O investimento será completamente removido e o valor inserido será creditado na conta selecionada.
+          </p>
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setCloseInvModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary">Confirmar Resgate</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Encerramento de Pool DeFi */}
+      <Modal isOpen={closePoolModalOpen} onClose={() => setClosePoolModalOpen(false)} title="Encerrar Posição DeFi">
+        <form onSubmit={handleConfirmClosePool} className="space-y-4">
+          <Input 
+            label="Valor Total Resgatado (em USD)" 
+            type="number" 
+            step="any" 
+            placeholder="Ex: 5200.00"
+            value={closeRetrievedAmount}
+            onChange={(e) => setCloseRetrievedAmount(e.target.value)}
+            required
+            autoFocus
+          />
+          <Select
+            label="Conta de Destino"
+            value={closeTargetAccountId}
+            onChange={(e) => setCloseTargetAccountId(e.target.value)}
+            required
+            options={[
+              { value: '', label: '-- Selecione onde depositar --' },
+              ...accounts.map(a => ({ value: a.id!.toString(), label: `${a.name} (${a.currency})` }))
+            ]}
+          />
+          <p className="text-xs text-gray-500 leading-relaxed">
+            <strong>Nota:</strong> A posição será removida e o valor inserido será convertido para a moeda da conta de destino e creditado. Recompensas e colheitas passadas não afetarão este cálculo.
+          </p>
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setClosePoolModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary">Confirmar Resgate</Button>
           </div>
         </form>
       </Modal>

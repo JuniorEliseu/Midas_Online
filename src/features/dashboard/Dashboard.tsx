@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useFirestoreCollection } from '@/hooks/useFirestoreCollection';
 import type { Account, Transaction, Goal, Investment, DeFiPool } from '@/types';
 import { useAppStore } from '@/store/useAppStore';
@@ -12,6 +12,7 @@ import { TrendingUp, TrendingDown, Wallet, Coins, Vault, ArrowUpRight, ArrowDown
 
 export const Dashboard: React.FC = () => {
   const { baseCurrency, quotes, quotesChange24h, privacyMode, theme, setActiveTab } = useAppStore();
+  const [chartTimeframe, setChartTimeframe] = useState<6 | 12>(6);
 
   const { data: accountsData } = useFirestoreCollection<Account>('accounts');
   const { data: investmentsData } = useFirestoreCollection<Investment>('investments');
@@ -31,11 +32,20 @@ export const Dashboard: React.FC = () => {
     let accTotal = 0;
     let cryptoAccountsTotal = 0;
     accounts.forEach(acc => {
-      const val = convertCurrency(acc.initialBalance, acc.currency, baseCurrency, quotes);
-      if (acc.type === 'cripto') {
+      if (acc.type === 'cripto' && acc.cryptoBalances) {
+        let val = 0;
+        val += convertCurrency(acc.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
+        val += convertCurrency(acc.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
         cryptoAccountsTotal += val;
       } else {
-        accTotal += val;
+        const val = convertCurrency(acc.initialBalance, acc.currency, baseCurrency, quotes);
+        if (acc.type === 'cripto') {
+          cryptoAccountsTotal += val;
+        } else {
+          accTotal += val;
+        }
       }
     });
 
@@ -169,7 +179,8 @@ export const Dashboard: React.FC = () => {
     }
 
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
       if (diffMonths >= 0 && diffMonths <= 11) {
         const index = 11 - diffMonths;
@@ -264,21 +275,22 @@ export const Dashboard: React.FC = () => {
     const splitLineColor = isDark ? '#1F2937' : '#E5E7EB';
 
     const months: string[] = [];
-    const monthlyIncome: number[] = [0, 0, 0, 0, 0, 0];
-    const monthlyExpense: number[] = [0, 0, 0, 0, 0, 0];
+    const monthlyIncome: number[] = new Array(chartTimeframe).fill(0);
+    const monthlyExpense: number[] = new Array(chartTimeframe).fill(0);
     const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
     
     const now = new Date();
-    for (let i = 5; i >= 0; i--) {
+    for (let i = chartTimeframe - 1; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       months.push(monthNames[d.getMonth()]);
     }
 
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
-      if (diffMonths >= 0 && diffMonths <= 5) {
-        const index = 5 - diffMonths;
+      if (diffMonths >= 0 && diffMonths < chartTimeframe) {
+        const index = (chartTimeframe - 1) - diffMonths;
         const acc = accounts.find(a => a.id === tx.accountId);
         const curr = acc ? acc.currency : 'BRL';
         const baseAmount = convertCurrency(tx.amount, curr, baseCurrency, quotes);
@@ -291,8 +303,8 @@ export const Dashboard: React.FC = () => {
       }
     });
 
-    const avgIncome = monthlyIncome.reduce((a, b) => a + b, 0) / 6;
-    const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / 6;
+    const avgIncome = monthlyIncome.reduce((a, b) => a + b, 0) / chartTimeframe;
+    const avgExpense = monthlyExpense.reduce((a, b) => a + b, 0) / chartTimeframe;
 
     return {
       backgroundColor: 'transparent',
@@ -304,11 +316,11 @@ export const Dashboard: React.FC = () => {
       series: [
         { name: 'Receitas', type: 'bar', itemStyle: { color: '#10B981', borderRadius: [4, 4, 0, 0] }, data: monthlyIncome.map(v => Number(v.toFixed(2))) },
         { name: 'Despesas', type: 'bar', itemStyle: { color: '#F43F5E', borderRadius: [4, 4, 0, 0] }, data: monthlyExpense.map(v => Number(v.toFixed(2))) },
-        { name: 'Média Receitas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(6).fill(avgIncome).map(v => Number(v.toFixed(2))) },
-        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(6).fill(avgExpense).map(v => Number(v.toFixed(2))) }
+        { name: 'Média Receitas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#059669' }, data: new Array(chartTimeframe).fill(avgIncome).map(v => Number(v.toFixed(2))) },
+        { name: 'Média Despesas', type: 'line', smooth: true, symbol: 'none', lineStyle: { type: 'dashed', width: 2 }, itemStyle: { color: '#E11D48' }, data: new Array(chartTimeframe).fill(avgExpense).map(v => Number(v.toFixed(2))) }
       ]
     };
-  }, [allTransactions, accounts, baseCurrency, quotes, theme]);
+  }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
 
   // 5. Gráficos de Categorias (Pizza)
   const categoryChartsOption = useMemo(() => {
@@ -320,9 +332,10 @@ export const Dashboard: React.FC = () => {
 
     const now = new Date();
     allTransactions.forEach(tx => {
-      const txDate = new Date(tx.date);
+      const dateStr = tx.date.includes('T') ? tx.date : `${tx.date}T12:00:00`;
+      const txDate = new Date(dateStr);
       const diffMonths = (now.getFullYear() - txDate.getFullYear()) * 12 + now.getMonth() - txDate.getMonth();
-      if (diffMonths >= 0 && diffMonths <= 5) { // Últimos 6 meses
+      if (diffMonths >= 0 && diffMonths < chartTimeframe) {
         const acc = accounts.find(a => a.id === tx.accountId);
         const curr = acc ? acc.currency : 'BRL';
         const baseAmount = convertCurrency(tx.amount, curr, baseCurrency, quotes);
@@ -354,7 +367,18 @@ export const Dashboard: React.FC = () => {
         series: [{ type: 'pie', radius: ['45%', '75%'], center: ['50%', '50%'], itemStyle: { borderRadius: 4, borderColor: isDark ? '#1F2937' : '#FFF', borderWidth: 2 }, label: { show: false }, data: expenseData.length ? expenseData : [{name: 'Sem Dados', value: 0}] }]
       }
     };
-  }, [allTransactions, accounts, baseCurrency, quotes, theme]);
+  }, [allTransactions, accounts, baseCurrency, quotes, theme, chartTimeframe]);
+
+  const timeframeSelector = (
+    <select 
+      value={chartTimeframe}
+      onChange={(e) => setChartTimeframe(Number(e.target.value) as 6 | 12)}
+      className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg py-1 px-2 text-gray-700 dark:text-gray-300 outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer font-medium"
+    >
+      <option value={6}>6 Meses</option>
+      <option value={12}>12 Meses</option>
+    </select>
+  );
 
   return (
     <div className="space-y-6 pb-12 animate-in fade-in duration-300">
@@ -492,22 +516,30 @@ export const Dashboard: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gráfico 3: Análise de Fluxo de Caixa (Ganhos vs Gastos) */}
-        <Card title={
-          <span className="flex items-center gap-2 text-base font-bold">
-            <BarChart3 className="w-5 h-5 text-emerald-500" /> Fluxo de Caixa vs Médias
-          </span>
-        } subtitle="Ganhos e Gastos comparados com a média móvel semestral">
+        <Card 
+          title={
+            <span className="flex items-center gap-2 text-base font-bold">
+              <BarChart3 className="w-5 h-5 text-emerald-500" /> Fluxo de Caixa vs Médias
+            </span>
+          } 
+          subtitle={`Análise de receitas e despesas dos últimos ${chartTimeframe} meses`}
+          action={timeframeSelector}
+        >
           <div className="w-full h-[300px] mt-2">
             <ReactECharts option={cashFlowChartOption} style={{ height: '300px', width: '100%' }} />
           </div>
         </Card>
 
         {/* Gráfico 4: Divisão por Categorias */}
-        <Card title={
-          <span className="flex items-center gap-2 text-base font-bold">
-            <Activity className="w-5 h-5 text-amber-500" /> Receitas e Despesas por Categoria
-          </span>
-        } subtitle="Análise de fontes de entrada e saída (Últimos 6 meses)">
+        <Card 
+          title={
+            <span className="flex items-center gap-2 text-base font-bold">
+              <Activity className="w-5 h-5 text-amber-500" /> Receitas e Despesas por Categoria
+            </span>
+          } 
+          subtitle={`Análise de fontes de entrada e saída (Últimos ${chartTimeframe} meses)`}
+          action={timeframeSelector}
+        >
           <div className="grid grid-cols-2 gap-4 h-[300px] mt-2">
             <div className="flex flex-col items-center">
               <span className="text-xs font-bold text-emerald-500 mb-2">Entradas (Ganhos)</span>

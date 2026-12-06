@@ -69,6 +69,19 @@ export const deleteData = async (colName: string, id: string) => {
   return withTimeout(promise, 8000, "deletar");
 };
 
+export const deleteAllUserData = async () => {
+  const hid = getHouseholdId();
+  if (!hid) return;
+  const collections = ['accounts', 'transactions', 'goals', 'investments', 'defiPools', 'fixedExpenses'];
+  for (const col of collections) {
+    const q = collection(db, `users/${hid}/${col}`);
+    const snap = await getDocs(q);
+    for (const d of snap.docs) {
+      await deleteDoc(d.ref);
+    }
+  }
+};
+
 export const autoInitIfEmpty = async (): Promise<void> => {
   // Com o Firebase, não vamos encher a nuvem de dados mock.
   // Pode ser implementado um botão manual de "Seed" nas configurações se desejado.
@@ -83,6 +96,20 @@ export const processFixedExpenses = async (): Promise<void> => {
   try {
     const expensesRef = collection(db, `users/${hid}/fixedExpenses`);
     const expensesSnap = await getDocs(expensesRef);
+    
+    // Limpeza automática de transações órfãs (cujos custos fixos foram deletados no passado)
+    const validExpenseIds = new Set(expensesSnap.docs.map(d => d.id));
+    const txRef = collection(db, `users/${hid}/transactions`);
+    const orphanQuery = query(txRef, where('fixedExpenseId', '>=', ''));
+    const txSnap = await getDocs(orphanQuery);
+    
+    for (const txDoc of txSnap.docs) {
+      const txData = txDoc.data() as Transaction;
+      if (txData.fixedExpenseId && !validExpenseIds.has(txData.fixedExpenseId)) {
+        await deleteDoc(txDoc.ref);
+      }
+    }
+
     if (expensesSnap.empty) return;
 
     const currentDate = new Date();
@@ -92,16 +119,18 @@ export const processFixedExpenses = async (): Promise<void> => {
       const exp = expDoc.data() as FixedExpense;
       const expId = expDoc.id;
 
-      const startDateObj = new Date(exp.startDate);
-      const startMonthStr = `${startDateObj.getFullYear()}-${String(startDateObj.getMonth() + 1).padStart(2, '0')}`;
+      const [startYear, startMonth] = exp.startDate.split('-');
+      const startMonthStr = `${startYear}-${startMonth.padStart(2, '0')}`;
       
       let currentIterMonth = exp.lastProcessedMonth 
         ? getNextMonthStr(exp.lastProcessedMonth) 
         : startMonthStr;
 
-      const endMonthStr = exp.endDate 
-        ? `${new Date(exp.endDate).getFullYear()}-${String(new Date(exp.endDate).getMonth() + 1).padStart(2, '0')}`
-        : '9999-12'; 
+      let endMonthStr = '9999-12';
+      if (exp.endDate) {
+        const [endYear, endMonth] = exp.endDate.split('-');
+        endMonthStr = `${endYear}-${endMonth.padStart(2, '0')}`;
+      }
 
       let totalAmountToDeduct = 0;
       let lastProcessedInLoop = exp.lastProcessedMonth;
@@ -157,3 +186,21 @@ function getNextMonthStr(monthStr: string): string {
   if (m === 12) return `${y + 1}-01`;
   return `${y}-${String(m + 1).padStart(2, '0')}`;
 }
+
+export const deleteFixedExpenseCascade = async (fixedExpenseId: string): Promise<void> => {
+  const hid = getHouseholdId();
+  if (!hid) return;
+
+  // 1. Apaga a despesa fixa
+  await deleteDoc(doc(db, `users/${hid}/fixedExpenses`, fixedExpenseId));
+
+  // 2. Busca as transações filhas
+  const txRef = collection(db, `users/${hid}/transactions`);
+  const q = query(txRef, where('fixedExpenseId', '==', fixedExpenseId));
+  const txSnap = await getDocs(q);
+
+  // 3. Apaga a transação sem reverter o saldo
+  for (const txDoc of txSnap.docs) {
+    await deleteDoc(txDoc.ref);
+  }
+};

@@ -31,6 +31,8 @@ const transactionSchema = z.object({
   destinationAccountId: z.string().optional(),
   amount: z.string().min(1, 'Informe um valor'),
   destinationAmount: z.string().optional(),
+  cryptoToken: z.string().optional(),
+  destinationCryptoToken: z.string().optional(),
   category: z.string().min(2, 'Informe ou selecione a categoria'),
   description: z.string().min(3, 'A descrição deve ter ao menos 3 letras'),
   date: z.string().min(1, 'Informe a data')
@@ -44,14 +46,31 @@ export const TransactionsView: React.FC = () => {
   const { data: accountsData } = useFirestoreCollection<any>('accounts');
   const { data: txData } = useFirestoreCollection<any>('transactions', 'date');
   const { data: goalsData } = useFirestoreCollection<any>('goals');
+  const { data: categoriesData } = useFirestoreCollection<any>('categories');
   
   const accounts = accountsData || [];
   const transactions = txData || [];
   const allGoals = goalsData || [];
+  const categories = categoriesData || [];
 
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  
+  const [filterType, setFilterType] = useState<string>('');
+  const [filterCategory, setFilterCategory] = useState<string>('');
+  const [filterAccount, setFilterAccount] = useState<string>('');
+
+  const filteredTransactions = useMemo(() => {
+    return transactions.filter((tx: any) => {
+      const matchType = filterType ? tx.type === filterType : true;
+      const matchCategory = filterCategory ? tx.category === filterCategory : true;
+      const matchAccount = filterAccount 
+        ? (tx.accountId?.toString() === filterAccount || tx.destinationAccountId?.toString() === filterAccount)
+        : true;
+      return matchType && matchCategory && matchAccount;
+    });
+  }, [transactions, filterType, filterCategory, filterAccount]);
 
   const { register, handleSubmit, reset, control, setValue, formState: { errors, isSubmitting } } = useForm<TxFormValues>({
     resolver: zodResolver(transactionSchema),
@@ -61,6 +80,8 @@ export const TransactionsView: React.FC = () => {
       destinationAccountId: '',
       amount: '',
       destinationAmount: '',
+      cryptoToken: 'USDC',
+      destinationCryptoToken: 'USDC',
       category: 'Mercado',
       description: '',
       date: new Date().toISOString().split('T')[0]
@@ -71,11 +92,23 @@ export const TransactionsView: React.FC = () => {
   const selectedAccountId = useWatch({ control, name: 'accountId' });
   const selectedDestId = useWatch({ control, name: 'destinationAccountId' });
   const enteredAmount = useWatch({ control, name: 'amount' });
+  const selectedCryptoToken = useWatch({ control, name: 'cryptoToken' });
+  const selectedDestCryptoToken = useWatch({ control, name: 'destinationCryptoToken' });
 
-  const sourceAccount = accounts.find(a => a.id === parseInt(selectedAccountId || '0'));
-  const destAccount = accounts.find(a => a.id === parseInt(selectedDestId || '0'));
+  const sourceAccount = accounts.find(a => a.id === selectedAccountId);
+  const destAccount = accounts.find(a => a.id === selectedDestId);
 
   const needsConversion = selectedType === 'transfer' && sourceAccount && destAccount && sourceAccount.currency !== destAccount.currency;
+
+  const categoryOptions = useMemo(() => {
+    if (selectedType === 'transfer') {
+      return [{ value: 'Transferência', label: 'Transferência' }];
+    }
+    const filtered = categories.filter((c: any) => c.type === selectedType || c.type === 'both');
+    return filtered.length > 0 
+      ? filtered.map((c: any) => ({ value: c.name, label: c.name }))
+      : [{ value: 'Outros', label: 'Outros (Cadastre em Categorias)' }];
+  }, [categories, selectedType]);
 
   const onSubmit = async (data: TxFormValues) => {
     const accId = data.accountId;
@@ -83,6 +116,7 @@ export const TransactionsView: React.FC = () => {
     if (isNaN(amountNum) || !accId) return;
 
     const destAccId = data.destinationAccountId;
+    const destAccountSubmit = destAccId ? accounts.find((a: any) => a.id === destAccId) : undefined;
 
     // Checagem prévia de impacto nas caixinhas (Goals)
     const orig = accounts.find((a: any) => a.id === accId);
@@ -123,15 +157,32 @@ export const TransactionsView: React.FC = () => {
         destinationAccountId: destAccId || null,
         amount: amountNum,
         destinationAmount: destAccId ? destAmountParsed : null,
+        cryptoToken: (orig.type === 'cripto' && data.cryptoToken) ? data.cryptoToken : null,
+        destinationCryptoToken: (destAccId && destAccount?.type === 'cripto' && data.destinationCryptoToken) ? data.destinationCryptoToken : null,
         category: data.category,
         description: data.description,
         date: data.date
       });
 
+      const applyBalanceChange = (acc: any, amt: number, token?: string) => {
+        if (acc.type === 'cripto' && token && acc.cryptoBalances) {
+          const newB = { ...acc.cryptoBalances };
+          newB[token] = (newB[token] || 0) + amt;
+          // recalculate total initialBalance in USDC just for safety
+          const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                          (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                          (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                          newB.USDC;
+          return { cryptoBalances: newB, initialBalance: newUSDC };
+        } else {
+          return { initialBalance: acc.initialBalance + amt };
+        }
+      };
+
       if (data.type === 'income') {
-        await updateData('accounts', accId, { initialBalance: orig.initialBalance + amountNum });
+        await updateData('accounts', accId, applyBalanceChange(orig, amountNum, data.cryptoToken));
       } else if (data.type === 'expense' || data.type === 'transfer') {
-        await updateData('accounts', accId, { initialBalance: orig.initialBalance - amountNum });
+        await updateData('accounts', accId, applyBalanceChange(orig, -amountNum, data.cryptoToken));
         
         if (shortfall > 0) {
           let remainingShortfall = shortfall;
@@ -162,12 +213,9 @@ export const TransactionsView: React.FC = () => {
         }
       }
 
-      if (data.type === 'transfer' && destAccId) {
-        const dest = accounts.find((a: any) => a.id === destAccId);
-        if (dest) {
-          const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
-          await updateData('accounts', destAccId, { initialBalance: dest.initialBalance + destAmountParsed });
-        }
+      if (data.type === 'transfer' && destAccId && destAccountSubmit) {
+        const destAmountParsed = data.destinationAmount ? parseFloat(data.destinationAmount.replace(',', '.')) : amountNum;
+        await updateData('accounts', destAccId, applyBalanceChange(destAccountSubmit, destAmountParsed, data.destinationCryptoToken));
       }
 
     reset();
@@ -183,23 +231,33 @@ export const TransactionsView: React.FC = () => {
           await deleteData('transactions', id as string);
           
           const acc = accounts.find((a: any) => a.id === tx.accountId);
-          if (acc) {
-            let newBalance = acc.initialBalance;
-            if (tx.type === 'income') {
-              newBalance = acc.initialBalance - tx.amount;
-            } else if (tx.type === 'expense' || tx.type === 'transfer') {
-              newBalance = acc.initialBalance + tx.amount;
+          const applyRevert = (acc: any, amt: number, token?: string) => {
+            if (acc.type === 'cripto' && token && acc.cryptoBalances) {
+              const newB = { ...acc.cryptoBalances };
+              newB[token] = (newB[token] || 0) + amt;
+              const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                              (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                              (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                              newB.USDC;
+              return { cryptoBalances: newB, initialBalance: newUSDC };
+            } else {
+              return { initialBalance: acc.initialBalance + amt };
             }
-            await updateData('accounts', tx.accountId, { initialBalance: newBalance });
+          };
+
+          if (acc) {
+            let revertAmount = tx.amount;
+            if (tx.type === 'income') revertAmount = -tx.amount;
+            else if (tx.type === 'expense' || tx.type === 'transfer') revertAmount = tx.amount;
+            
+            await updateData('accounts', tx.accountId, applyRevert(acc, revertAmount, tx.cryptoToken));
           }
 
           if (tx.type === 'transfer' && tx.destinationAccountId) {
             const destAcc = accounts.find((a: any) => a.id === tx.destinationAccountId);
             if (destAcc) {
-              const amountToRevert = tx.destinationAmount || tx.amount;
-              await updateData('accounts', tx.destinationAccountId, { 
-                initialBalance: destAcc.initialBalance - amountToRevert 
-              });
+              const amountToRevert = -(tx.destinationAmount || tx.amount);
+              await updateData('accounts', tx.destinationAccountId, applyRevert(destAcc, amountToRevert, tx.destinationCryptoToken));
             }
           }
         } catch (err) {
@@ -338,7 +396,7 @@ export const TransactionsView: React.FC = () => {
   ], [accounts, privacyMode]);
 
   const table = useReactTable({
-    data: transactions,
+    data: filteredTransactions,
     columns,
     state: { sorting, globalFilter },
     onSortingChange: setSorting,
@@ -347,6 +405,7 @@ export const TransactionsView: React.FC = () => {
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
     initialState: {
       pagination: { pageIndex: 0, pageSize: 8 }
     }
@@ -396,17 +455,50 @@ export const TransactionsView: React.FC = () => {
 
       {/* TanStack Table Container */}
       <Card className="p-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div className="w-full sm:w-72">
-            <Input
-              placeholder="Buscar por descrição ou categoria..."
-              value={globalFilter}
-              onChange={(e) => setGlobalFilter(e.target.value)}
-              leftIcon={<Search className="w-4 h-4" />}
-            />
+        <div className="flex flex-col gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="w-full sm:w-72">
+              <Input
+                placeholder="Buscar por descrição ou categoria..."
+                value={globalFilter}
+                onChange={(e) => setGlobalFilter(e.target.value)}
+                leftIcon={<Search className="w-4 h-4" />}
+              />
+            </div>
+            <div className="text-xs text-gray-500 font-medium">
+              Mostrando <strong>{table.getRowModel().rows.length}</strong> de <strong>{filteredTransactions.length}</strong> registros
+            </div>
           </div>
-          <div className="text-xs text-gray-500 font-medium">
-            Mostrando <strong>{table.getRowModel().rows.length}</strong> de <strong>{transactions.length}</strong> registros
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <Select
+              label=""
+              value={filterType}
+              onChange={(e) => setFilterType(e.target.value)}
+              options={[
+                { value: '', label: 'Todos os Tipos' },
+                { value: 'income', label: 'Entradas' },
+                { value: 'expense', label: 'Saídas' },
+                { value: 'transfer', label: 'Transferências' }
+              ]}
+            />
+            <Select
+              label=""
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              options={[
+                { value: '', label: 'Todas as Categorias' },
+                ...Array.from(new Set(transactions.map((t: any) => t.category))).filter(Boolean).map(c => ({ value: c as string, label: c as string }))
+              ]}
+            />
+            <Select
+              label=""
+              value={filterAccount}
+              onChange={(e) => setFilterAccount(e.target.value)}
+              options={[
+                { value: '', label: 'Todas as Contas' },
+                ...accountOptions
+              ]}
+            />
           </div>
         </div>
 
@@ -503,6 +595,20 @@ export const TransactionsView: React.FC = () => {
             />
           </div>
 
+          {sourceAccount?.type === 'cripto' && (
+            <Select
+              label="Moeda de Origem (Token Cripto)"
+              {...register('cryptoToken')}
+              error={errors.cryptoToken?.message}
+              options={[
+                { value: 'USDC', label: 'USDC' },
+                { value: 'BTC', label: 'BTC' },
+                { value: 'ETH', label: 'ETH' },
+                { value: 'SOL', label: 'SOL' },
+              ]}
+            />
+          )}
+
           {selectedType === 'transfer' && (
             <Select
               label="Conta de Destino (Transferência)"
@@ -511,6 +617,20 @@ export const TransactionsView: React.FC = () => {
               options={[
                 { value: '', label: '-- Selecione a conta de destino --' },
                 ...accountOptions
+              ]}
+            />
+          )}
+
+          {selectedType === 'transfer' && destAccount?.type === 'cripto' && (
+            <Select
+              label="Moeda de Destino (Token Cripto)"
+              {...register('destinationCryptoToken')}
+              error={errors.destinationCryptoToken?.message}
+              options={[
+                { value: 'USDC', label: 'USDC' },
+                { value: 'BTC', label: 'BTC' },
+                { value: 'ETH', label: 'ETH' },
+                { value: 'SOL', label: 'SOL' },
               ]}
             />
           )}
@@ -579,25 +699,7 @@ export const TransactionsView: React.FC = () => {
               label="Categoria"
               {...register('category')}
               error={errors.category?.message}
-              options={[
-                { value: 'Salário', label: 'Salário' },
-                { value: 'Freelances', label: 'Freelances' },
-                { value: 'Vendas', label: 'Vendas' },
-                { value: 'Mercado', label: 'Mercado' },
-                { value: 'Delivery', label: 'Delivery' },
-                { value: 'Casa & Reforma', label: 'Casa & Reforma' },
-                { value: 'Aluguéis', label: 'Aluguéis' },
-                { value: 'Transporte e Veículos', label: 'Transporte e Veículos' },
-                { value: 'Saúde e Bem estar', label: 'Saúde e Bem estar' },
-                { value: 'Pet', label: 'Pet' },
-                { value: 'Tecnologia', label: 'Tecnologia' },
-                { value: 'Lazer', label: 'Lazer' },
-                { value: 'Impostos & Multas', label: 'Impostos & Multas' },
-                { value: 'Investimentos', label: 'Investimentos' },
-                { value: 'Saque de Investimento', label: 'Saque de Investimento' },
-                { value: 'Rendimentos DeFi', label: 'Rendimentos DeFi' },
-                { value: 'Saque DeFi', label: 'Saque DeFi' },
-              ]}
+              options={categoryOptions}
             />
           </div>
 

@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/useAppStore';
 import type { AccountType, Currency } from '@/types';
 import { convertCurrency } from '@/services/api';
 import { formatCurrency } from '@/utils/formatters';
+
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input, Select } from '@/components/ui/Input';
@@ -13,17 +14,38 @@ import { Badge } from '@/components/ui/Badge';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft } from 'lucide-react';
+import { Wallet, Plus, Trash2, Landmark, TrendingUp, Coins, Vault, DollarSign, ArrowRightLeft, SlidersHorizontal } from 'lucide-react';
 
 const accountSchema = z.object({
   name: z.string().min(3, 'O nome da conta deve ter pelo menos 3 caracteres'),
   type: z.enum(['banco', 'corretora', 'cripto', 'caixinha', 'dinheiro']),
-  currency: z.enum(['BRL', 'USD', 'USDC', 'EUR', 'BTC', 'ETH', 'SOL']),
-  initialBalance: z.string().min(1, 'Informe o saldo atual ou inicial'),
-  color: z.string()
+  currency: z.enum(['BRL', 'USD', 'USDC', 'EUR', 'BTC', 'ETH', 'SOL']).optional(),
+  initialBalance: z.string().optional(), // Feito opcional para suportar contas cripto sem saldo inicial direto
+  color: z.string(),
+  balBTC: z.string().optional(),
+  balETH: z.string().optional(),
+  balSOL: z.string().optional(),
+  balUSDC: z.string().optional(),
+});
+
+const swapSchema = z.object({
+  fromToken: z.enum(['BTC', 'ETH', 'SOL', 'USDC']),
+  fromAmount: z.string().min(1, 'Informe o valor vendido'),
+  toToken: z.enum(['BTC', 'ETH', 'SOL', 'USDC']),
+  toAmount: z.string().min(1, 'Informe o valor recebido'),
+});
+
+const adjustSchema = z.object({
+  initialBalance: z.string().optional(),
+  balBTC: z.string().optional(),
+  balETH: z.string().optional(),
+  balSOL: z.string().optional(),
+  balUSDC: z.string().optional(),
 });
 
 type AccountFormValues = z.infer<typeof accountSchema>;
+type SwapFormValues = z.infer<typeof swapSchema>;
+type AdjustFormValues = z.infer<typeof adjustSchema>;
 
 export const AccountsView: React.FC = () => {
   const { baseCurrency, quotes, privacyMode } = useAppStore();
@@ -41,35 +63,91 @@ export const AccountsView: React.FC = () => {
   const [delegateGoalId, setDelegateGoalId] = useState<string>('');
   const [delegateAmount, setDelegateAmount] = useState<string>('');
 
+  // Estados para Swap Cripto
+  const [isSwapModalOpen, setIsSwapModalOpen] = useState(false);
+  const [swapAccountId, setSwapAccountId] = useState<string | null>(null);
+
+  // Estados para Ajuste de Saldo
+  const [isAdjustModalOpen, setIsAdjustModalOpen] = useState(false);
+  const [adjustAccountId, setAdjustAccountId] = useState<string | null>(null);
+
   // Conversor Multimodal Rápido
   const [calcAmount, setCalcAmount] = useState<string>('100');
   const [calcFrom, setCalcFrom] = useState<Currency>('USD');
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm<AccountFormValues>({
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<AccountFormValues>({
     resolver: zodResolver(accountSchema),
     defaultValues: {
       name: '',
       type: 'banco',
       currency: 'BRL',
       initialBalance: '0',
-      color: '#3B82F6'
+      color: '#3B82F6',
+      balBTC: '0',
+      balETH: '0',
+      balSOL: '0',
+      balUSDC: '0',
     }
   });
 
-  const onSubmit = async (data: AccountFormValues) => {
-    const balance = parseFloat(data.initialBalance.replace(',', '.'));
-    const parsedBalance = isNaN(balance) ? 0 : balance;
+  const { register: regSwap, handleSubmit: handleSubSwap, reset: resetSwap, watch: watchSwap, formState: { errors: errSwap, isSubmitting: subSwap } } = useForm<SwapFormValues>({
+    resolver: zodResolver(swapSchema),
+    defaultValues: { fromToken: 'BTC', fromAmount: '', toToken: 'USDC', toAmount: '' }
+  });
 
-    const docRef = await addData('accounts', {
+  const { register: regAdjust, handleSubmit: handleSubAdjust, reset: resetAdjust, formState: { errors: errAdjust, isSubmitting: subAdjust } } = useForm<AdjustFormValues>({
+    resolver: zodResolver(adjustSchema),
+  });
+
+  const selectedType = watch('type');
+
+  const onSubmit = async (data: AccountFormValues) => {
+    const isCripto = data.type === 'cripto';
+    let parsedBalance = 0;
+    let cryptoBalances: Record<string, number> | undefined = undefined;
+
+    if (isCripto) {
+      const btc = parseFloat((data.balBTC || '0').replace(',', '.'));
+      const eth = parseFloat((data.balETH || '0').replace(',', '.'));
+      const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
+      const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
+      
+      cryptoBalances = {
+        BTC: isNaN(btc) ? 0 : btc,
+        ETH: isNaN(eth) ? 0 : eth,
+        SOL: isNaN(sol) ? 0 : sol,
+        USDC: isNaN(usdc) ? 0 : usdc,
+      };
+      
+      // Calculate total USDC equivalent for initialBalance fallback
+      parsedBalance = (cryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
+                      (cryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
+                      (cryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
+                      cryptoBalances.USDC;
+      
+      data.currency = 'USDC'; // Cripto master currency
+    } else {
+      const balance = parseFloat((data.initialBalance || '0').replace(',', '.'));
+      parsedBalance = isNaN(balance) ? 0 : balance;
+      if (!data.currency) data.currency = 'BRL';
+    }
+
+    const payload: any = {
       name: data.name,
       type: data.type as AccountType,
       currency: data.currency as Currency,
       initialBalance: parsedBalance,
       color: data.color,
       icon: data.type === 'banco' ? 'landmark' : data.type === 'corretora' ? 'trending-up' : data.type === 'cripto' ? 'coins' : 'vault'
-    });
+    };
 
-    if (parsedBalance > 0) {
+    if (isCripto && cryptoBalances) {
+      payload.cryptoBalances = cryptoBalances;
+    }
+
+    const docRef = await addData('accounts', payload);
+
+    if (parsedBalance > 0 && !isCripto) {
       await addData('transactions', {
         type: 'income',
         accountId: docRef.id,
@@ -157,6 +235,143 @@ export const AccountsView: React.FC = () => {
     setIsDelegateModalOpen(false);
   };
 
+  const handleOpenSwap = (accountId: string) => {
+    setSwapAccountId(accountId);
+    setIsSwapModalOpen(true);
+  };
+
+  const handleSwapSubmit = async (data: SwapFormValues) => {
+    if (!swapAccountId) return;
+    const acc = accounts.find((a: any) => a.id === swapAccountId);
+    if (!acc || acc.type !== 'cripto' || !acc.cryptoBalances) return;
+
+    if (data.fromToken === data.toToken) {
+      alert('As moedas de origem e destino devem ser diferentes.');
+      return;
+    }
+
+    const fromAmt = parseFloat(data.fromAmount.replace(',', '.'));
+    const toAmt = parseFloat(data.toAmount.replace(',', '.'));
+
+    if (isNaN(fromAmt) || isNaN(toAmt) || fromAmt <= 0 || toAmt <= 0) {
+      alert('Valores de conversão inválidos.');
+      return;
+    }
+
+    const currentBal = acc.cryptoBalances[data.fromToken] || 0;
+    if (fromAmt > currentBal) {
+      alert(`Saldo insuficiente. Você possui ${currentBal} ${data.fromToken}.`);
+      return;
+    }
+
+    const newB = { ...acc.cryptoBalances };
+    newB[data.fromToken] = (newB[data.fromToken] || 0) - fromAmt;
+    newB[data.toToken] = (newB[data.toToken] || 0) + toAmt;
+
+    const newUSDC = (newB.BTC * (quotes.BTC / quotes.USDC)) +
+                    (newB.ETH * (quotes.ETH / quotes.USDC)) +
+                    (newB.SOL * (quotes.SOL / quotes.USDC)) +
+                    newB.USDC;
+
+    await updateData('accounts', acc.id, { cryptoBalances: newB, initialBalance: newUSDC });
+
+    await addData('transactions', {
+      type: 'transfer',
+      accountId: acc.id,
+      destinationAccountId: acc.id,
+      amount: fromAmt,
+      destinationAmount: toAmt,
+      cryptoToken: data.fromToken,
+      destinationCryptoToken: data.toToken,
+      category: 'Swap / Conversão',
+      description: `Conversão de ${data.fromToken} para ${data.toToken}`,
+      date: new Date().toISOString().split('T')[0]
+    });
+
+    resetSwap();
+    setIsSwapModalOpen(false);
+  };
+
+  const handleOpenAdjust = (account: any) => {
+    setAdjustAccountId(account.id);
+    if (account.type === 'cripto') {
+      resetAdjust({
+        balBTC: account.cryptoBalances?.BTC?.toString() || '0',
+        balETH: account.cryptoBalances?.ETH?.toString() || '0',
+        balSOL: account.cryptoBalances?.SOL?.toString() || '0',
+        balUSDC: account.cryptoBalances?.USDC?.toString() || '0',
+      });
+    } else {
+      resetAdjust({
+        initialBalance: account.initialBalance?.toString() || '0',
+      });
+    }
+    setIsAdjustModalOpen(true);
+  };
+
+  const handleAdjustSubmit = async (data: AdjustFormValues) => {
+    if (!adjustAccountId) return;
+    const acc = accounts.find((a: any) => a.id === adjustAccountId);
+    if (!acc) return;
+
+    if (acc.type === 'cripto') {
+      const btc = parseFloat((data.balBTC || '0').replace(',', '.'));
+      const eth = parseFloat((data.balETH || '0').replace(',', '.'));
+      const sol = parseFloat((data.balSOL || '0').replace(',', '.'));
+      const usdc = parseFloat((data.balUSDC || '0').replace(',', '.'));
+      
+      const newCryptoBalances = {
+        BTC: isNaN(btc) ? 0 : btc,
+        ETH: isNaN(eth) ? 0 : eth,
+        SOL: isNaN(sol) ? 0 : sol,
+        USDC: isNaN(usdc) ? 0 : usdc,
+      };
+
+      const newUSDC = (newCryptoBalances.BTC * (quotes.BTC / quotes.USDC)) +
+                      (newCryptoBalances.ETH * (quotes.ETH / quotes.USDC)) +
+                      (newCryptoBalances.SOL * (quotes.SOL / quotes.USDC)) +
+                      newCryptoBalances.USDC;
+                      
+      const oldUSDC = acc.initialBalance || 0;
+      const diff = newUSDC - oldUSDC;
+
+      await updateData('accounts', acc.id, { cryptoBalances: newCryptoBalances, initialBalance: newUSDC });
+
+      if (Math.abs(diff) > 0.01) {
+        await addData('transactions', {
+          type: diff > 0 ? 'income' : 'expense',
+          accountId: acc.id,
+          amount: Math.abs(diff),
+          category: 'Ajuste de Saldo',
+          description: 'Ajuste Manual de Saldo Cripto',
+          date: new Date().toISOString().split('T')[0]
+        });
+      }
+
+    } else {
+      const balance = parseFloat((data.initialBalance || '0').replace(',', '.'));
+      const newBalance = isNaN(balance) ? 0 : balance;
+      const oldBalance = acc.initialBalance || 0;
+      const diff = newBalance - oldBalance;
+
+      await updateData('accounts', acc.id, { initialBalance: newBalance });
+
+      if (Math.abs(diff) > 0.01) {
+        await addData('transactions', {
+          type: diff > 0 ? 'income' : 'expense',
+          accountId: acc.id,
+          amount: Math.abs(diff),
+          category: 'Ajuste de Saldo',
+          description: 'Ajuste Manual de Saldo',
+          date: new Date().toISOString().split('T')[0]
+        });
+      }
+    }
+
+    resetAdjust();
+    setIsAdjustModalOpen(false);
+  };
+
   const filteredAccounts = accounts.filter(a => filterType === 'todos' ? true : a.type === filterType);
 
   const getTypeIcon = (type: AccountType) => {
@@ -229,8 +444,17 @@ export const AccountsView: React.FC = () => {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredAccounts.map((account) => {
-            const convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
-            const isDifferentCurr = account.currency !== baseCurrency;
+            let convertedVal = 0;
+            if (account.type === 'cripto' && account.cryptoBalances) {
+              const btcVal = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', baseCurrency, quotes);
+              const ethVal = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', baseCurrency, quotes);
+              const solVal = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', baseCurrency, quotes);
+              const usdcVal = convertCurrency(account.cryptoBalances.USDC || 0, 'USDC', baseCurrency, quotes);
+              convertedVal = btcVal + ethVal + solVal + usdcVal;
+            } else {
+              convertedVal = convertCurrency(account.initialBalance, account.currency, baseCurrency, quotes);
+            }
+            const isDifferentCurr = account.currency !== baseCurrency && account.type !== 'cripto';
 
             // Calcular Saldo Delegado e Livre (em Moeda Nativa da Conta)
             const totalDelegatedNative = goals.reduce((sum, goal) => {
@@ -247,15 +471,25 @@ export const AccountsView: React.FC = () => {
               return sum;
             }, 0);
 
-            const freeBalanceNative = Math.max(0, account.initialBalance - totalDelegatedNative);
+            let displayBalanceNative = account.initialBalance;
+            if (account.type === 'cripto' && account.cryptoBalances) {
+              const btcUSDC = convertCurrency(account.cryptoBalances.BTC || 0, 'BTC', 'USDC', quotes);
+              const ethUSDC = convertCurrency(account.cryptoBalances.ETH || 0, 'ETH', 'USDC', quotes);
+              const solUSDC = convertCurrency(account.cryptoBalances.SOL || 0, 'SOL', 'USDC', quotes);
+              const usdcUSDC = account.cryptoBalances.USDC || 0;
+              displayBalanceNative = btcUSDC + ethUSDC + solUSDC + usdcUSDC;
+            }
+
+            const freeBalanceNative = Math.max(0, displayBalanceNative - totalDelegatedNative);
             const hasDelegation = totalDelegatedNative > 0;
 
             return (
               <Card
                 key={account.id}
                 hoverEffect
-                className="flex flex-col justify-between relative overflow-hidden group border-l-4"
+                className="h-full relative overflow-hidden group border-l-4"
                 style={{ borderLeftColor: account.color || '#3B82F6' }}
+                bodyClassName="flex flex-col h-full"
               >
                 <div>
                   <div className="flex items-start justify-between mb-4">
@@ -280,17 +514,39 @@ export const AccountsView: React.FC = () => {
                   {/* Exibição de Saldo */}
                   <div className="mt-4 space-y-2">
                     <div className="p-3 rounded-xl bg-gray-50/70 dark:bg-gray-900/50 border border-gray-200/50 dark:border-gray-800/70">
-                      <p className="text-[10px] uppercase tracking-wider font-semibold text-gray-400 mb-1 flex justify-between">
-                        <span>Saldo Total</span>
-                        {hasDelegation && <span className="text-blue-500">Com Delegações</span>}
-                      </p>
-                      <p className="text-xl font-extrabold text-gray-900 dark:text-gray-100 font-mono">
-                        {formatCurrency(account.initialBalance, account.currency, privacyMode)}
-                      </p>
-                      {isDifferentCurr && (
-                        <p className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 mt-1">
-                          ≈ {formatCurrency(convertedVal, baseCurrency, privacyMode)}
+                      <div className="flex-1 text-center py-2">
+                        <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-1">
+                          {account.type === 'cripto' ? 'Total (USDC)' : 'Saldo Atual'}
                         </p>
+                        <p className="text-xl font-extrabold text-gray-900 dark:text-white font-mono break-all">
+                          {formatCurrency(displayBalanceNative, account.type === 'cripto' ? 'USDC' : account.currency, privacyMode)}
+                        </p>
+                        {isDifferentCurr && (
+                          <p className="text-xs text-gray-500 font-medium mt-1">
+                            ≈ {formatCurrency(convertedVal, baseCurrency, privacyMode)}
+                          </p>
+                        )}
+                      </div>
+
+                      {account.type === 'cripto' && account.cryptoBalances && (
+                        <div className="w-full mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 grid grid-cols-4 gap-1 text-center">
+                          <div>
+                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">BTC</p>
+                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.BTC || 0).toFixed(4)}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">ETH</p>
+                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.ETH || 0).toFixed(4)}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">SOL</p>
+                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.SOL || 0).toFixed(2)}</p>
+                          </div>
+                          <div>
+                            <p className="text-[9px] text-gray-400 font-bold mb-0.5">USDC</p>
+                            <p className="text-[10px] text-gray-700 dark:text-gray-300 font-mono">{privacyMode ? '***' : (account.cryptoBalances.USDC || 0).toFixed(2)}</p>
+                          </div>
+                        </div>
                       )}
                     </div>
 
@@ -318,7 +574,23 @@ export const AccountsView: React.FC = () => {
                 </div>
 
                 {/* Ações da Conta */}
-                <div className="flex items-center justify-end gap-2 pt-4 mt-4 border-t border-gray-200/40 dark:border-gray-800/50 opacity-90 sm:opacity-70 group-hover:opacity-100 transition-opacity">
+                <div className="mt-auto flex items-center justify-end gap-2 pt-4 border-t border-gray-200/40 dark:border-gray-800/50 opacity-90 sm:opacity-70 group-hover:opacity-100 transition-opacity">
+                  <button
+                    onClick={() => handleOpenAdjust(account)}
+                    className="p-1.5 text-amber-500 hover:text-white rounded-lg hover:bg-amber-500 transition-colors flex items-center gap-1 text-xs font-semibold px-2"
+                    title="Ajustar Saldo Manualmente"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" /> Ajustar
+                  </button>
+                  {account.type === 'cripto' && (
+                    <button
+                      onClick={() => handleOpenSwap(account.id!)}
+                      className="p-1.5 text-purple-500 hover:text-white rounded-lg hover:bg-purple-500 transition-colors flex items-center gap-1 text-xs font-semibold px-2"
+                      title="Realizar Swap/Conversão"
+                    >
+                      <ArrowRightLeft className="w-3.5 h-3.5" /> Swap
+                    </button>
+                  )}
                   <button
                     onClick={() => handleOpenDelegate(account.id!)}
                     className="p-1.5 text-blue-500 hover:text-white rounded-lg hover:bg-blue-500 transition-colors flex items-center gap-1 text-xs font-semibold px-2"
@@ -327,11 +599,11 @@ export const AccountsView: React.FC = () => {
                     <Vault className="w-3.5 h-3.5" /> Delegar
                   </button>
                   <button
-                    onClick={() => handleDelete(account.id)}
-                    className="p-1.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors"
-                    title="Remover Conta do IndexedDB"
+                    onClick={() => handleDelete(account.id!)}
+                    className="p-1.5 text-gray-400 hover:text-rose-500 rounded-lg hover:bg-rose-500/10 transition-colors flex items-center gap-1 text-xs font-semibold px-2"
+                    title="Remover Conta do Sistema"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="w-3.5 h-3.5" /> Apagar
                   </button>
                 </div>
               </Card>
@@ -413,40 +685,48 @@ export const AccountsView: React.FC = () => {
             <Select
               label="Tipo de Conta"
               {...register('type')}
-              error={errors.type?.message}
               options={[
                 { value: 'banco', label: 'Conta Bancária' },
-                { value: 'corretora', label: 'Corretora / Investimentos' },
-                { value: 'cripto', label: 'Carteira / Exchange Cripto' },
-                { value: 'caixinha', label: 'Caixinha (Objetivo)' },
+                { value: 'corretora', label: 'Corretora Tradicional' },
+                { value: 'cripto', label: 'Carteira Cripto Multimoeda' },
+                { value: 'caixinha', label: 'Caixinha Digital' },
                 { value: 'dinheiro', label: 'Dinheiro Físico' },
               ]}
+              error={errors.type?.message}
             />
-            <Select
-              label="Moeda Nativa"
-              {...register('currency')}
-              error={errors.currency?.message}
-              options={[
-                { value: 'BRL', label: 'BRL - Real (R$)' },
-                { value: 'USD', label: 'USD - Dólar ($)' },
-                { value: 'USDC', label: 'USDC - Stablecoin' },
-                { value: 'EUR', label: 'EUR - Euro (€)' },
-                { value: 'BTC', label: 'BTC - Bitcoin (₿)' },
-                { value: 'ETH', label: 'ETH - Ethereum (Ξ)' },
-                { value: 'SOL', label: 'SOL - Solana (◎)' },
-              ]}
-            />
+            {selectedType !== 'cripto' && (
+              <Select
+                label="Moeda Principal"
+                {...register('currency')}
+                options={[
+                  { value: 'BRL', label: 'BRL - Real (R$)' },
+                  { value: 'USD', label: 'USD - Dólar ($)' },
+                  { value: 'EUR', label: 'EUR - Euro (€)' },
+                ]}
+                error={errors.currency?.message}
+              />
+            )}
           </div>
-
-          <div className="grid grid-cols-2 gap-4">
+          
+          {selectedType === 'cripto' ? (
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
+              <Input label="Saldo BTC" placeholder="0.00" type="number" step="any" {...register('balBTC')} />
+              <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...register('balETH')} />
+              <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...register('balSOL')} />
+              <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...register('balUSDC')} />
+            </div>
+          ) : (
             <Input
-              label="Saldo Atual ou Inicial"
-              placeholder="Ex: 5000.00 ou 0.25 (cripto)"
+              label="Saldo Atual / Inicial"
               type="number"
               step="any"
+              placeholder="Ex: 5000.00"
               {...register('initialBalance')}
               error={errors.initialBalance?.message}
             />
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
             <Select
               label="Cor do Tema da Conta"
               {...register('color')}
@@ -498,12 +778,126 @@ export const AccountsView: React.FC = () => {
           />
 
           <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
-            <Button type="button" variant="outline" onClick={() => setIsDelegateModalOpen(false)}>
-              Cancelar
-            </Button>
-            <Button type="submit" variant="primary">
-              Confirmar Delegação
-            </Button>
+            <Button type="button" variant="outline" onClick={() => setIsDelegateModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary">Confirmar</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Swap Cripto */}
+      <Modal
+        isOpen={isSwapModalOpen}
+        onClose={() => setIsSwapModalOpen(false)}
+        title="Swap / Conversão de Criptomoeda"
+      >
+        <form onSubmit={handleSubSwap(handleSwapSubmit)} className="space-y-4">
+          <div className="p-4 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
+            <div className="grid grid-cols-2 gap-4 mb-4">
+              <div>
+                <Select
+                  label="Moeda Vendida"
+                  {...regSwap('fromToken')}
+                  options={[
+                    { value: 'BTC', label: 'BTC' },
+                    { value: 'ETH', label: 'ETH' },
+                    { value: 'SOL', label: 'SOL' },
+                    { value: 'USDC', label: 'USDC' },
+                  ]}
+                  error={errSwap.fromToken?.message}
+                />
+                {swapAccountId && accounts.find(a => a.id === swapAccountId)?.cryptoBalances && (
+                  <p className="text-[10px] text-gray-500 mt-1 font-medium pl-1">
+                    Disponível: <span className="font-bold text-gray-700 dark:text-gray-300">
+                      {accounts.find(a => a.id === swapAccountId)?.cryptoBalances?.[watchSwap('fromToken')] || 0} {watchSwap('fromToken')}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <Input
+                label="Quantidade Vendida"
+                placeholder="Ex: 0.5"
+                type="number"
+                step="any"
+                {...regSwap('fromAmount')}
+                error={errSwap.fromAmount?.message}
+              />
+            </div>
+            
+            <div className="flex justify-center my-2">
+              <ArrowRightLeft className="w-5 h-5 text-gray-400 rotate-90 sm:rotate-0" />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Select
+                  label="Moeda Comprada (Recebida)"
+                  {...regSwap('toToken')}
+                  options={[
+                    { value: 'USDC', label: 'USDC' },
+                    { value: 'BTC', label: 'BTC' },
+                    { value: 'ETH', label: 'ETH' },
+                    { value: 'SOL', label: 'SOL' },
+                  ]}
+                  error={errSwap.toToken?.message}
+                />
+                {swapAccountId && accounts.find(a => a.id === swapAccountId)?.cryptoBalances && (
+                  <p className="text-[10px] text-gray-500 mt-1 font-medium pl-1">
+                    Disponível: <span className="font-bold text-gray-700 dark:text-gray-300">
+                      {accounts.find(a => a.id === swapAccountId)?.cryptoBalances?.[watchSwap('toToken')] || 0} {watchSwap('toToken')}
+                    </span>
+                  </p>
+                )}
+              </div>
+              <Input
+                label="Quantidade Recebida"
+                placeholder="Ex: 35000"
+                type="number"
+                step="any"
+                {...regSwap('toAmount')}
+                error={errSwap.toAmount?.message}
+              />
+            </div>
+          </div>
+          
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsSwapModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" isLoading={subSwap}>Confirmar Swap</Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Modal de Ajuste de Saldo */}
+      <Modal
+        isOpen={isAdjustModalOpen}
+        onClose={() => setIsAdjustModalOpen(false)}
+        title="Ajuste Manual de Saldo"
+      >
+        <form onSubmit={handleSubAdjust(handleAdjustSubmit)} className="space-y-4">
+          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            Ajuste o saldo desta conta para refletir a realidade. Uma transação de "Ajuste de Saldo" será criada para manter o histórico de fluxo de caixa correto.
+          </p>
+
+          {accounts.find(a => a.id === adjustAccountId)?.type === 'cripto' ? (
+            <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-purple-50 dark:bg-purple-900/10 border border-purple-100 dark:border-purple-800/30">
+              <Input label="Saldo BTC" placeholder="0.00" type="number" step="any" {...regAdjust('balBTC')} error={errAdjust.balBTC?.message} />
+              <Input label="Saldo ETH" placeholder="0.00" type="number" step="any" {...regAdjust('balETH')} error={errAdjust.balETH?.message} />
+              <Input label="Saldo SOL" placeholder="0.00" type="number" step="any" {...regAdjust('balSOL')} error={errAdjust.balSOL?.message} />
+              <Input label="Saldo USDC" placeholder="0.00" type="number" step="any" {...regAdjust('balUSDC')} error={errAdjust.balUSDC?.message} />
+            </div>
+          ) : (
+            <Input
+              label="Novo Saldo Atual"
+              type="number"
+              step="any"
+              placeholder="Ex: 5000.00"
+              {...regAdjust('initialBalance')}
+              error={errAdjust.initialBalance?.message}
+            />
+          )}
+          
+          <div className="flex justify-end gap-3 pt-4 mt-6 border-t border-gray-200 dark:border-gray-800">
+            <Button type="button" variant="outline" onClick={() => setIsAdjustModalOpen(false)}>Cancelar</Button>
+            <Button type="submit" variant="primary" isLoading={subAdjust}>Confirmar Ajuste</Button>
           </div>
         </form>
       </Modal>

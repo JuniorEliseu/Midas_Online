@@ -9,6 +9,7 @@ import { TransactionsView } from '@/features/transactions/TransactionsView';
 import { GoalsView } from '@/features/goals/GoalsView';
 import { InvestmentsView } from '@/features/investments/InvestmentsView';
 import { FixedExpensesView } from '@/features/fixedExpenses/FixedExpensesView';
+import { CategoriesView } from '@/features/categories/CategoriesView';
 import { SettingsView } from '@/features/settings/SettingsView';
 import { FamilyView } from '@/features/settings/FamilyView';
 import { Loader2 } from 'lucide-react';
@@ -55,6 +56,8 @@ export function App() {
         return <InvestmentsView />;
       case 'fixed_expenses':
         return <FixedExpensesView />;
+      case 'categories':
+        return <CategoriesView />;
       case 'settings':
         return <SettingsView />;
       case 'family':

@@ -10,6 +10,7 @@ export interface Account {
   type: AccountType;
   currency: Currency;
   initialBalance: number;
+  cryptoBalances?: Record<string, number>; // Novo: saldos separados por token para contas 'cripto'
   color: string;
   icon?: string;
   updatedAt: string;
@@ -22,6 +23,8 @@ export interface Transaction {
   destinationAccountId?: string;
   amount: number;
   destinationAmount?: number;
+  cryptoToken?: string; // Qual token originou/reduziu
+  destinationCryptoToken?: string; // Em qual token entrou
   category: string;
   description: string;
   date: string;
@@ -46,6 +49,8 @@ export interface Goal {
   color: string;
   icon?: string;
   category?: string;
+  isIdea?: boolean;
+  description?: string;
 }
 
 export interface Investment {
@@ -115,7 +120,7 @@ export interface BackupPayload {
 }
 
 export interface Category {
-  id: string;
+  id?: string;
   name: string;
   type: 'income' | 'expense' | 'both';
   icon: string;

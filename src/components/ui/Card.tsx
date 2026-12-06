@@ -9,6 +9,7 @@ interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'title'> 
   title?: string | React.ReactNode;
   subtitle?: string;
   action?: React.ReactNode;
+  bodyClassName?: string;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -19,6 +20,7 @@ export const Card: React.FC<CardProps> = ({
   title,
   subtitle,
   action,
+  bodyClassName,
   ...props
 }) => {
   return (
@@ -46,7 +48,7 @@ export const Card: React.FC<CardProps> = ({
           {action && <div>{action}</div>}
         </div>
       )}
-      <div>{children}</div>
+      <div className={bodyClassName}>{children}</div>
     </div>
   );
 };
